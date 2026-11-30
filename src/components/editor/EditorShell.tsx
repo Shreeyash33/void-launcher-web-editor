@@ -19,6 +19,8 @@ import {
   type Page,
   type SwipeDirection,
 } from "@/lib/model";
+import { normalizeBundle, validateBundle } from "@/lib/bundle";
+import { useBundleStore } from "@/lib/useBundleStore";
 import { useInventoryStore } from "@/lib/useInventoryStore";
 import { useLayoutStore } from "@/lib/useLayoutStore";
 import { findNewStrandingError, validateLayout, type ValidationIssue } from "@/lib/validate";
@@ -27,9 +29,10 @@ import { Inspector } from "./Inspector";
 import { LayoutPanel } from "./LayoutPanel";
 import { MapEditor } from "./MapEditor";
 import { ValidationPanel } from "./ValidationPanel";
+import { WidgetsPanel } from "./WidgetsPanel";
 
 type Notice = { kind: "error" | "info"; text: string };
-type Tab = "inspect" | "layout" | "issues";
+type Tab = "inspect" | "layout" | "widgets" | "issues";
 
 function pageLabel(page: Page): string {
   return page.title || `Page ${page.coordX},${page.coordY}`;
@@ -38,6 +41,7 @@ function pageLabel(page: Page): string {
 export function EditorShell() {
   const { layout, setLayout, hydrated, saving, saveError, resetToCanonical } = useLayoutStore();
   const { inventory, setInventory } = useInventoryStore();
+  const { bundle, setBundle } = useBundleStore();
   const [selectedPageId, setSelectedPageId] = useState<number | null>(null);
   const [selectedItemIndex, setSelectedItemIndex] = useState<number | null>(null);
   const [view, setView] = useState<"map" | "grid">("map");
@@ -45,8 +49,19 @@ export function EditorShell() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const inventoryRef = useRef<HTMLInputElement>(null);
+  const bundleRef = useRef<HTMLInputElement>(null);
 
   const issues = useMemo(() => validateLayout(layout), [layout]);
+  const bundleIssues = useMemo(() => (bundle ? validateBundle(bundle) : []), [bundle]);
+  const allIssues = useMemo<ValidationIssue[]>(
+    () => [
+      ...issues,
+      ...bundleIssues
+        .filter((issue) => issue.severity === "error")
+        .map((issue) => ({ code: issue.code, message: issue.message })),
+    ],
+    [issues, bundleIssues],
+  );
   const invalidPageIds = useMemo(() => {
     const ids = new Set<number>();
     for (const issue of issues) if (issue.pageId !== undefined) ids.add(issue.pageId);
@@ -322,6 +337,34 @@ export function EditorShell() {
     }
   };
 
+  const handleBundleFile = async (file: File) => {
+    try {
+      const text = await file.text();
+      const next = normalizeBundle(JSON.parse(text) as unknown);
+      setBundle(next);
+      const found = validateBundle(next);
+      flash(
+        found.length === 0 ? "info" : "error",
+        found.length === 0
+          ? `Loaded ${next.widgets.length} custom widget${next.widgets.length === 1 ? "" : "s"}.`
+          : `Loaded ${file.name} with ${found.length} bundle issue${found.length === 1 ? "" : "s"}. See Issues.`,
+      );
+    } catch {
+      flash("error", `Could not read ${file.name}. Expected voidlauncher-widgets.json.`);
+    }
+  };
+
+  const handleBundleExport = () => {
+    if (!bundle) return;
+    downloadJson(bundle, "voidlauncher-widgets.json");
+    flash("info", "Exported voidlauncher-widgets.json.");
+  };
+
+  const handleBundleClear = () => {
+    setBundle(null);
+    flash("info", "Cleared the widget bundle. Custom widget placements remain as placeholders.");
+  };
+
   const handleImportFile = async (file: File) => {
     try {
       const text = await file.text();
@@ -341,16 +384,34 @@ export function EditorShell() {
     }
   };
 
-  const handleExport = () => {
-    const json = JSON.stringify(layout, null, 2);
-    const blob = new Blob([json], { type: "application/json" });
+  const downloadJson = (data: unknown, filename: string) => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "voidlauncher-backup.json";
+    link.download = filename;
     link.click();
     URL.revokeObjectURL(url);
-    flash("info", "Exported voidlauncher-backup.json.");
+  };
+
+  const handleExport = () => {
+    downloadJson(layout, "voidlauncher-backup.json");
+    if (bundle && bundle.widgets.length > 0) {
+      window.setTimeout(() => downloadJson(bundle, "voidlauncher-widgets.json"), 300);
+    }
+    if (errorCount > 0) {
+      flash(
+        "error",
+        `Exported with ${errorCount} validation issue${errorCount === 1 ? "" : "s"}. Fix them before importing on the phone.`,
+      );
+    } else {
+      flash(
+        "info",
+        bundle && bundle.widgets.length > 0
+          ? "Exported layout and widget bundle."
+          : "Exported voidlauncher-backup.json.",
+      );
+    }
   };
 
   const handleReset = () => {
@@ -377,7 +438,7 @@ export function EditorShell() {
     }
   };
 
-  const errorCount = issues.length;
+  const errorCount = allIssues.length;
   const saveLabel = saveError ? "Not saved" : saving ? "Saving…" : hydrated ? "Saved locally" : "Loading…";
 
   return (
@@ -477,6 +538,17 @@ export function EditorShell() {
               if (file) void handleInventoryFile(file);
             }}
           />
+          <input
+            ref={bundleRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void handleBundleFile(file);
+            }}
+          />
         </div>
       </header>
 
@@ -543,6 +615,7 @@ export function EditorShell() {
               layout={layout}
               page={selectedPage}
               inventory={inventory}
+              bundle={bundle}
               selectedIndex={selectedItemIndex}
               onSelect={setSelectedItemIndex}
               onAdd={addItem}
@@ -572,6 +645,15 @@ export function EditorShell() {
               onClick={() => setTab("layout")}
             >
               Layout
+            </button>
+            <button
+              type="button"
+              className={`flex-1 px-3 py-2.5 font-mono text-[10px] uppercase tracking-[0.15em] transition ${
+                tab === "widgets" ? "text-[#ededed]" : "text-[#6b6157] hover:text-[#a8a29a]"
+              }`}
+              onClick={() => setTab("widgets")}
+            >
+              Widgets
             </button>
             <button
               type="button"
@@ -608,8 +690,16 @@ export function EditorShell() {
                 onPaletteChange={updatePalette}
                 onPaletteReset={resetPalette}
               />
+            ) : tab === "widgets" ? (
+              <WidgetsPanel
+                bundle={bundle}
+                issues={bundleIssues}
+                onImport={() => bundleRef.current?.click()}
+                onExport={handleBundleExport}
+                onClear={handleBundleClear}
+              />
             ) : (
-              <ValidationPanel issues={issues} onSelectIssue={handleSelectIssue} />
+              <ValidationPanel issues={allIssues} onSelectIssue={handleSelectIssue} />
             )}
           </div>
         </aside>

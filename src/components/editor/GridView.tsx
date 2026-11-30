@@ -1,12 +1,21 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import type { BuiltInWidgetKind, DeviceInventory, GridItem, LayoutDocument, Page } from "@/lib/model";
+import type {
+  BuiltInWidgetKind,
+  CustomWidgetDefinition,
+  DeviceInventory,
+  GridItem,
+  LayoutDocument,
+  Page,
+  WidgetBundle,
+} from "@/lib/model";
 
 interface GridViewProps {
   layout: LayoutDocument;
   page: Page | null;
   inventory: DeviceInventory | null;
+  bundle: WidgetBundle | null;
   selectedIndex: number | null;
   onSelect: (index: number | null) => void;
   onAdd: (draft: Omit<GridItem, "pageCoordX" | "pageCoordY">) => void;
@@ -55,6 +64,7 @@ export function GridView({
   layout,
   page,
   inventory,
+  bundle,
   selectedIndex,
   onSelect,
   onAdd,
@@ -169,6 +179,26 @@ export function GridView({
       rowSpan,
       referenceId: provider,
       allowOverlap: false,
+    });
+  };
+
+  const addCustomWidget = (widget: CustomWidgetDefinition) => {
+    if (!page) return;
+    const colSpan = Math.max(1, Math.min(widget.colSpan, page.gridCols - 1));
+    const rowSpan = Math.max(1, Math.min(widget.rowSpan, page.gridRows - 1));
+    const slot = freeCell(colSpan, rowSpan);
+    if (!slot) {
+      onNotice("error", "No free space on this page for that widget.");
+      return;
+    }
+    onAdd({
+      itemType: "WIDGET",
+      col: slot.col,
+      row: slot.row,
+      colSpan,
+      rowSpan,
+      referenceId: `custom:${widget.id}`,
+      allowOverlap: widget.allowOverlap !== false,
     });
   };
 
@@ -345,6 +375,26 @@ export function GridView({
                 <span className="min-w-0 truncate text-[11px] text-[#ededed]">{widget.label}</span>
                 <span className="shrink-0 font-mono text-[9px] text-[#6b6157]">
                   {widget.minColSpan}×{widget.minRowSpan}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {bundle && bundle.widgets.length > 0 && (
+          <div className="space-y-1.5 border-t border-[#1e1e1e] p-2.5">
+            <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#6b6157]">Custom widgets</p>
+            {bundle.widgets.map((widget) => (
+              <button
+                key={widget.id}
+                type="button"
+                title={`custom:${widget.id}`}
+                className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#2f2f2f] bg-[#121212] px-2.5 py-1.5 text-left transition hover:border-[#e6e2d8]"
+                onClick={() => addCustomWidget(widget)}
+              >
+                <span className="min-w-0 truncate text-[11px] text-[#ededed]">{widget.name || widget.id}</span>
+                <span className="shrink-0 font-mono text-[9px] text-[#6b6157]">
+                  {widget.colSpan}×{widget.rowSpan}
                 </span>
               </button>
             ))}

@@ -23,13 +23,16 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] App shortcut placement from the imported app list, with overlap blocking
 - [x] System widget placement using the inventory's minimum spans
 - [x] Item bounds follow `col + colSpan <= gridCols` so exports pass Android validation
-- [ ] Custom widget placement (`custom:<id>`) — waits on the bundle module
+- [x] Custom widget placement (`custom:<id>`) from the imported bundle
 
-## 3. Import / export module
+## 3. Import / export module — **done (v1)**
 
-- [ ] Full layout + widget bundle export with round-trip verification
-- [ ] Import widget bundle (`voidlauncher-widgets.json`)
-- [ ] Import validation summary before applying
+- [x] Import widget bundle (`voidlauncher-widgets.json`) with IndexedDB persistence
+- [x] Bundle validator mirroring the Android limits (IDs, names, spans, payload, external resources)
+- [x] Validation summary: bundle errors count toward the Issues badge, warnings stay in the Widgets tab
+- [x] Header export writes the layout, and the widget bundle when one is loaded
+- [x] Custom widget placement from the bundle palette
+- [ ] Round-trip verification against the Android app (needs a device test)
 - [ ] Unknown-key preservation policy for future versions
 
 ## 4. Transfer method
