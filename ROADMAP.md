@@ -35,10 +35,15 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [ ] Round-trip verification against the Android app (needs a device test)
 - [ ] Unknown-key preservation policy for future versions
 
-## 4. Transfer method
+## 4. Transfer method — **done (v1)**
 
-- [ ] Pick a transport that works from a static Vercel deployment
-- [ ] QR / file-handoff flow for phone import testing
+- [x] Client-side transport only: download, system share sheet, clipboard, and a compressed QR link
+- [x] QR link embeds the layout and widget bundle in the URL fragment (no upload, no backend)
+- [x] Phone flow: scan → editor opens with the shared layout → download there → import in the launcher
+- [x] Pasting a transfer link into an open tab applies it through a `hashchange` listener
+- [x] Loopback warning so a localhost QR is not mistaken for a working phone link
+- [x] Transfer dialog warns when the layout still has validation issues
+- [ ] Verify the QR flow against the deployed Vercel URL
 
 ## 5. UI polish
 

@@ -30,6 +30,8 @@ import { LayoutPanel } from "./LayoutPanel";
 import { MapEditor } from "./MapEditor";
 import { ValidationPanel } from "./ValidationPanel";
 import { WidgetsPanel } from "./WidgetsPanel";
+import { TransferDialog } from "./TransferDialog";
+import { clearTransferHash, readTransferFromLocation } from "@/lib/transfer";
 
 type Notice = { kind: "error" | "info"; text: string };
 type Tab = "inspect" | "layout" | "widgets" | "issues";
@@ -41,12 +43,13 @@ function pageLabel(page: Page): string {
 export function EditorShell() {
   const { layout, setLayout, hydrated, saving, saveError, resetToCanonical } = useLayoutStore();
   const { inventory, setInventory } = useInventoryStore();
-  const { bundle, setBundle } = useBundleStore();
+  const { bundle, setBundle, hydrated: bundleHydrated } = useBundleStore();
   const [selectedPageId, setSelectedPageId] = useState<number | null>(null);
   const [selectedItemIndex, setSelectedItemIndex] = useState<number | null>(null);
   const [view, setView] = useState<"map" | "grid">("map");
   const [tab, setTab] = useState<Tab>("inspect");
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [transferOpen, setTransferOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const inventoryRef = useRef<HTMLInputElement>(null);
   const bundleRef = useRef<HTMLInputElement>(null);
@@ -78,6 +81,24 @@ export function EditorShell() {
     const timer = window.setTimeout(() => setNotice(null), 4200);
     return () => window.clearTimeout(timer);
   }, [notice]);
+
+  useEffect(() => {
+    const applyTransfer = () => {
+      if (!hydrated || !bundleHydrated) return;
+      const payload = readTransferFromLocation();
+      if (!payload) return;
+      setLayout(payload.layout);
+      if (payload.bundle) setBundle(payload.bundle);
+      clearTransferHash();
+      setSelectedPageId(null);
+      setSelectedItemIndex(null);
+      setView("map");
+      setNotice({ kind: "info", text: "Loaded a shared layout from the transfer link." });
+    };
+    applyTransfer();
+    window.addEventListener("hashchange", applyTransfer);
+    return () => window.removeEventListener("hashchange", applyTransfer);
+  }, [hydrated, bundleHydrated, setLayout, setBundle]);
 
   const flash = (kind: Notice["kind"], text: string) => setNotice({ kind, text });
 
@@ -511,6 +532,14 @@ export function EditorShell() {
           </button>
           <button
             type="button"
+            title="Send this layout to your phone"
+            className="rounded-lg border border-[#e6e2d8] bg-[#e6e2d8] px-2.5 py-1.5 font-mono text-[10px] text-[#080808] transition hover:bg-[#f0ece2]"
+            onClick={() => setTransferOpen(true)}
+          >
+            Transfer
+          </button>
+          <button
+            type="button"
             className="rounded-lg border border-[#3a3a3a] bg-[#141414] px-2.5 py-1.5 font-mono text-[10px] text-[#a8a29a] transition hover:border-[#ef4444] hover:text-[#ef4444]"
             onClick={handleReset}
           >
@@ -704,6 +733,17 @@ export function EditorShell() {
           </div>
         </aside>
       </div>
+
+      {transferOpen && (
+        <TransferDialog
+          layout={layout}
+          bundle={bundle}
+          issueCount={errorCount}
+          onClose={() => setTransferOpen(false)}
+          onDownload={handleExport}
+          onNotice={flash}
+        />
+      )}
 
       {notice && (
         <div
