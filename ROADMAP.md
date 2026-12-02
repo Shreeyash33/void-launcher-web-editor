@@ -45,11 +45,18 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] Transfer dialog warns when the layout still has validation issues
 - [ ] Verify the QR flow against the deployed Vercel URL
 
-## 5. UI polish
+## 5. UI polish — **partly done**
 
-- [ ] Keyboard shortcuts and focus management
-- [ ] Responsive layout for narrower windows
-- [ ] Empty, loading and error states
+- [x] Undo / redo with a 50-step history and header buttons
+- [x] Keyboard editing: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Delete/Backspace, arrow-key nudge, Escape
+- [x] Arrow-key nudge respects grid bounds and shortcut overlap rules
+- [x] Transfer dialog focuses on open and closes with Escape
+- [x] Loading overlay until the local layout finishes hydrating
+- [x] Persistent save-error banner instead of only a small header label
+- [x] Header wraps on narrower windows without horizontal overflow
+- [x] Live-region announcements for notices
+- [ ] True mobile drawer for the right inspector panel
+- [ ] Full focus trap inside dialogs (autofocus and Escape only for now)
 
 ## 6. Themes — **partly done**
 

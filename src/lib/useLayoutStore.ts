@@ -1,21 +1,32 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createCanonicalLayout, type LayoutDocument } from "./model";
 import { loadLayout, saveLayout } from "./storage";
+
+const HISTORY_LIMIT = 50;
+
+type LayoutUpdater = LayoutDocument | ((current: LayoutDocument) => LayoutDocument);
 
 export function useLayoutStore() {
   const [layout, setLayoutState] = useState<LayoutDocument>(() => createCanonicalLayout());
   const [hydrated, setHydrated] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const layoutRef = useRef(layout);
+  const pastRef = useRef<LayoutDocument[]>([]);
+  const futureRef = useRef<LayoutDocument[]>([]);
+  const [, setHistoryTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     loadLayout()
       .then((saved) => {
         if (cancelled) return;
-        if (saved) setLayoutState(saved);
+        if (saved) {
+          layoutRef.current = saved;
+          setLayoutState(saved);
+        }
         setHydrated(true);
       })
       .catch(() => {
@@ -46,13 +57,49 @@ export function useLayoutStore() {
     };
   }, [layout, hydrated]);
 
-  const setLayout = useCallback((next: LayoutDocument | ((current: LayoutDocument) => LayoutDocument)) => {
-    setLayoutState((current) => (typeof next === "function" ? next(current) : next));
+  const applyLayout = useCallback((next: LayoutUpdater) => {
+    const current = layoutRef.current;
+    const resolved = typeof next === "function" ? next(current) : next;
+    if (resolved === current) return;
+    pastRef.current = [...pastRef.current.slice(-(HISTORY_LIMIT - 1)), current];
+    futureRef.current = [];
+    layoutRef.current = resolved;
+    setLayoutState(resolved);
+    setHistoryTick((tick) => tick + 1);
+  }, []);
+
+  const undo = useCallback(() => {
+    const previous = pastRef.current.pop();
+    if (!previous) return;
+    futureRef.current = [...futureRef.current, layoutRef.current];
+    layoutRef.current = previous;
+    setLayoutState(previous);
+    setHistoryTick((tick) => tick + 1);
+  }, []);
+
+  const redo = useCallback(() => {
+    const next = futureRef.current.pop();
+    if (!next) return;
+    pastRef.current = [...pastRef.current, layoutRef.current];
+    layoutRef.current = next;
+    setLayoutState(next);
+    setHistoryTick((tick) => tick + 1);
   }, []);
 
   const resetToCanonical = useCallback(() => {
-    setLayoutState(createCanonicalLayout());
-  }, []);
+    applyLayout(createCanonicalLayout());
+  }, [applyLayout]);
 
-  return { layout, setLayout, hydrated, saving, saveError, resetToCanonical };
+  return {
+    layout,
+    setLayout: applyLayout,
+    undo,
+    redo,
+    canUndo: pastRef.current.length > 0,
+    canRedo: futureRef.current.length > 0,
+    hydrated,
+    saving,
+    saveError,
+    resetToCanonical,
+  };
 }

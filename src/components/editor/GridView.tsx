@@ -219,7 +219,11 @@ export function GridView({
       moved: false,
     };
     setPreview({ index, col: item.col, row: item.row, colSpan: item.colSpan, rowSpan: item.rowSpan });
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture is best-effort; the drag still tracks without it.
+    }
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -409,6 +413,9 @@ export function GridView({
               {page.coordX},{page.coordY} · {page.gridCols}×{page.gridRows}
             </span>
             <span className="font-mono text-[10px] text-[#6b6157]">· {pageItems.length} items</span>
+            <span className="hidden font-mono text-[9px] text-[#4a4a4a] lg:inline">
+              · Arrows nudge, Delete removes
+            </span>
           </div>
           {selected && selectedIndex !== null && (
             <div className="flex items-center gap-2">

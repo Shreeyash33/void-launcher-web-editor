@@ -114,6 +114,7 @@ export function TransferDialog({
           </div>
           <button
             type="button"
+            autoFocus
             className="rounded-lg border border-[#3a3a3a] bg-[#141414] px-2 py-1 font-mono text-[10px] text-[#a8a29a] transition hover:border-[#e6e2d8] hover:text-[#e6e2d8]"
             onClick={onClose}
           >

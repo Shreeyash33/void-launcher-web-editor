@@ -41,7 +41,8 @@ function pageLabel(page: Page): string {
 }
 
 export function EditorShell() {
-  const { layout, setLayout, hydrated, saving, saveError, resetToCanonical } = useLayoutStore();
+  const { layout, setLayout, undo, redo, canUndo, canRedo, hydrated, saving, saveError, resetToCanonical } =
+    useLayoutStore();
   const { inventory, setInventory } = useInventoryStore();
   const { bundle, setBundle, hydrated: bundleHydrated } = useBundleStore();
   const [selectedPageId, setSelectedPageId] = useState<number | null>(null);
@@ -344,6 +345,91 @@ export function EditorShell() {
     setSelectedItemIndex(null);
   };
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        !!target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      if (typing) return;
+
+      const mod = event.ctrlKey || event.metaKey;
+      if (mod && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+        return;
+      }
+
+      if (event.key === "Escape") {
+        if (transferOpen) {
+          setTransferOpen(false);
+          return;
+        }
+        setSelectedItemIndex(null);
+        return;
+      }
+
+      if (view !== "grid" || selectedItemIndex === null || !selectedPage) return;
+      const item = layout.items[selectedItemIndex];
+      if (!item) return;
+
+      if (event.key === "Delete" || event.key === "Backspace") {
+        event.preventDefault();
+        deleteItem(selectedItemIndex);
+        return;
+      }
+
+      if (!event.key.startsWith("Arrow")) return;
+      event.preventDefault();
+      const delta =
+        event.key === "ArrowLeft"
+          ? [-1, 0]
+          : event.key === "ArrowRight"
+            ? [1, 0]
+            : event.key === "ArrowUp"
+              ? [0, -1]
+              : [0, 1];
+      const col = Math.min(Math.max(1, item.col + delta[0]), selectedPage.gridCols - item.colSpan);
+      const row = Math.min(Math.max(1, item.row + delta[1]), selectedPage.gridRows - item.rowSpan);
+      if (col === item.col && row === item.row) return;
+
+      if (item.itemType === "APP_SHORTCUT") {
+        const conflict = layout.items.some((other, index) => {
+          if (index === selectedItemIndex) return false;
+          if (other.pageCoordX !== item.pageCoordX || other.pageCoordY !== item.pageCoordY) return false;
+          return (
+            col < other.col + other.colSpan &&
+            col + item.colSpan > other.col &&
+            row < other.row + other.rowSpan &&
+            row + item.rowSpan > other.row
+          );
+        });
+        if (conflict) {
+          setNotice({ kind: "error", text: "Shortcuts cannot overlap other items." });
+          return;
+        }
+      }
+
+      updateItem(selectedItemIndex, { col, row });
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    layout,
+    selectedPage,
+    selectedItemIndex,
+    view,
+    transferOpen,
+    undo,
+    redo,
+    deleteItem,
+    updateItem,
+  ]);
+
   const handleInventoryFile = async (file: File) => {
     try {
       const text = await file.text();
@@ -464,7 +550,7 @@ export function EditorShell() {
 
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden bg-[#080808] text-[#ededed]">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-[#1e1e1e] bg-[#0b0b0b] px-4">
+      <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#1e1e1e] bg-[#0b0b0b] px-4 py-2">
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-[#3a3a3a] bg-[#141414] font-mono text-[10px] text-[#e6e2d8]">
             VL
@@ -498,7 +584,27 @@ export function EditorShell() {
           ))}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <button
+            type="button"
+            aria-label="Undo"
+            title="Undo (Ctrl+Z)"
+            disabled={!canUndo}
+            className="grid h-8 w-8 place-items-center rounded-lg border border-[#2f2f2f] bg-[#141414] text-sm text-[#a8a29a] transition hover:border-[#e6e2d8] hover:text-[#e6e2d8] disabled:cursor-not-allowed disabled:opacity-30"
+            onClick={undo}
+          >
+            ↶
+          </button>
+          <button
+            type="button"
+            aria-label="Redo"
+            title="Redo (Ctrl+Shift+Z)"
+            disabled={!canRedo}
+            className="grid h-8 w-8 place-items-center rounded-lg border border-[#2f2f2f] bg-[#141414] text-sm text-[#a8a29a] transition hover:border-[#e6e2d8] hover:text-[#e6e2d8] disabled:cursor-not-allowed disabled:opacity-30"
+            onClick={redo}
+          >
+            ↷
+          </button>
           <span
             className={`mr-2 hidden font-mono text-[10px] sm:inline ${
               saveError ? "text-[#ef4444]" : "text-[#6b6157]"
@@ -580,6 +686,15 @@ export function EditorShell() {
           />
         </div>
       </header>
+
+      {saveError && (
+        <div
+          role="alert"
+          className="shrink-0 border-b border-[#4a1f1f] bg-[#1c0f0f] px-4 py-2 font-mono text-[10px] text-[#fca5a5]"
+        >
+          Not saved to this browser: {saveError}
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1">
         <aside className="hidden w-56 shrink-0 flex-col overflow-y-auto border-r border-[#1e1e1e] bg-[#0b0b0b] md:flex">
@@ -748,6 +863,7 @@ export function EditorShell() {
       {notice && (
         <div
           role="status"
+          aria-live="polite"
           className={`pointer-events-none absolute bottom-6 left-1/2 z-50 max-w-lg -translate-x-1/2 rounded-xl border px-4 py-2.5 text-xs shadow-2xl backdrop-blur ${
             notice.kind === "error"
               ? "border-[#4a1f1f] bg-[#1c0f0f]/95 text-[#fca5a5]"
@@ -755,6 +871,17 @@ export function EditorShell() {
           }`}
         >
           {notice.text}
+        </div>
+      )}
+
+      {!hydrated && (
+        <div className="absolute inset-0 z-40 grid place-items-center bg-[#080808]">
+          <div className="text-center">
+            <span className="mx-auto grid h-10 w-10 place-items-center rounded-xl border border-[#3a3a3a] bg-[#141414] font-mono text-xs text-[#e6e2d8]">
+              VL
+            </span>
+            <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.2em] text-[#6b6157]">Loading your layout…</p>
+          </div>
         </div>
       )}
     </div>
