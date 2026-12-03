@@ -294,6 +294,13 @@ export function EditorShell() {
     setLayout(next);
   };
 
+  const applyPalette = (palette: CustomPalette) => {
+    const next = cloneLayout(layout);
+    next.theme = "CUSTOM";
+    next.customPalette = { ...palette };
+    setLayout(next);
+  };
+
   const deletePage = (pageId: number) => {
     const page = layout.pages.find((p) => p.pageId === pageId);
     if (!page) return;
@@ -832,6 +839,7 @@ export function EditorShell() {
                 layout={layout}
                 onChange={updateSettings}
                 onPaletteChange={updatePalette}
+                onPaletteApply={applyPalette}
                 onPaletteReset={resetPalette}
               />
             ) : tab === "widgets" ? (

@@ -63,7 +63,9 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] Theme selector: `SYSTEM`, `DARK`, `LIGHT`, `CUSTOM`
 - [x] Orientation selector and coordinate-detail toggle
 - [x] Raw custom palette editor (8 colour roles, reset to default)
-- [ ] Visual theme maker: live phone preview, presets, contrast checks
+- [x] Live phone preview of the active palette, with both variants for `SYSTEM`
+- [x] Four presets: Void, Paper, Slate, Ember
+- [x] WCAG contrast checks for body text and surface text
 - [ ] Background editor: global and per-page, colour / gradient / image
 - [ ] App customization editor: nickname, font, size, weight, colour, alignment
 
