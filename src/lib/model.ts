@@ -1,3 +1,5 @@
+import { normalizeBackgrounds } from "./background";
+
 export type PageType = "HOME" | "WIDGET" | "APP_DRAWER";
 export type GridItemType = "APP_SHORTCUT" | "WIDGET";
 export type BuiltInWidgetKind = "APP_LIST" | "CLOCK" | "PAGE_INFO";
@@ -314,7 +316,7 @@ export function normalizeLayout(raw: unknown): LayoutDocument {
     orientation: ORIENTATIONS.includes(orientation as OrientationMode) ? (orientation as OrientationMode) : "PORTRAIT",
     showCoordinateDetail: r.showCoordinateDetail !== false,
     customPalette: asObject(r.customPalette) as CustomPalette | null,
-    backgrounds: Array.isArray(r.backgrounds) ? (r.backgrounds as Background[]) : [],
+    backgrounds: normalizeBackgrounds(r.backgrounds),
     pages,
     edges,
     items,

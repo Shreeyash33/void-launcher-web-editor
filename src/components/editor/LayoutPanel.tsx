@@ -1,5 +1,6 @@
 "use client";
 
+import { backgroundCss, getBackground } from "@/lib/background";
 import {
   DEFAULT_PALETTE,
   PALETTE_KEYS,
@@ -8,6 +9,7 @@ import {
   type OrientationMode,
   type ThemeMode,
 } from "@/lib/model";
+import { BackgroundEditor } from "./BackgroundEditor";
 
 interface LayoutPanelProps {
   layout: LayoutDocument;
@@ -121,7 +123,15 @@ function ContrastRow({ label, foreground, background }: { label: string; foregro
   );
 }
 
-function PalettePreview({ palette, label }: { palette: CustomPalette; label?: string }) {
+function PalettePreview({
+  palette,
+  label,
+  background,
+}: {
+  palette: CustomPalette;
+  label?: string;
+  background?: string | null;
+}) {
   return (
     <div className="min-w-0 flex-1">
       {label && (
@@ -129,7 +139,7 @@ function PalettePreview({ palette, label }: { palette: CustomPalette; label?: st
       )}
       <div
         className="overflow-hidden rounded-[14px] border-2 p-2"
-        style={{ background: palette.background, borderColor: palette.outline }}
+        style={{ background: background ?? palette.background, borderColor: palette.outline }}
       >
         <div className="mb-2 flex items-center justify-between">
           <span className="h-1 w-5 rounded-full" style={{ background: palette.onSurface, opacity: 0.55 }} />
@@ -173,6 +183,9 @@ export function LayoutPanel({
   onPaletteReset,
 }: LayoutPanelProps) {
   const custom = layout.customPalette ?? DEFAULT_PALETTE;
+  const homeBackground =
+    backgroundCss(getBackground(layout.backgrounds, "PAGE", layout.homeCoordX, layout.homeCoordY)) ??
+    backgroundCss(getBackground(layout.backgrounds, "GLOBAL"));
   const previews: { label?: string; palette: CustomPalette }[] =
     layout.theme === "SYSTEM"
       ? [
@@ -226,7 +239,12 @@ export function LayoutPanel({
       <Section title="Preview">
         <div className={`flex gap-2 ${previews.length === 1 ? "max-w-[172px]" : ""}`}>
           {previews.map((preview, index) => (
-            <PalettePreview key={index} palette={preview.palette} label={preview.label} />
+            <PalettePreview
+              key={index}
+              palette={preview.palette}
+              label={preview.label}
+              background={homeBackground}
+            />
           ))}
         </div>
         <p className="text-[10px] leading-relaxed text-[#6b6157]">
@@ -234,6 +252,10 @@ export function LayoutPanel({
             ? "System follows the device setting, so both variants are shown."
             : "A small mock of the launcher page using the active palette."}
         </p>
+      </Section>
+
+      <Section title="Background">
+        <BackgroundEditor layout={layout} onChange={(backgrounds) => onChange({ backgrounds })} />
       </Section>
 
       {layout.theme === "CUSTOM" && (

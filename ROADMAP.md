@@ -66,7 +66,9 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] Live phone preview of the active palette, with both variants for `SYSTEM`
 - [x] Four presets: Void, Paper, Slate, Ember
 - [x] WCAG contrast checks for body text and surface text
-- [ ] Background editor: global and per-page, colour / gradient / image
+- [x] Background editor: global and per-page colour backgrounds with opacity
+- [x] Background editor: global and per-page gradients (2–5 stops, positions, opacity, angle)
+- [ ] Background editor: image backgrounds (token + base64, 2 MiB cap)
 - [ ] App customization editor: nickname, font, size, weight, colour, alignment
 
 ## 7. Custom widget authoring
