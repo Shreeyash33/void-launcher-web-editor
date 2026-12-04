@@ -71,7 +71,13 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] Background editor: image backgrounds (file picker, token, 2 MiB cap, magic-byte preview)
 - [x] App customization editor: nickname, favourite/hidden, font, size, weight, spacing, colour, alignment, case
 
-## 7. Custom widget authoring
+## 7. Custom widget authoring — **done (v1)**
 
-- [ ] Bundle editor for HTML/CSS/JS widgets with the Android bundle limits
+- [x] Bundle editor for HTML/CSS/JS widgets with the Android bundle limits
+- [x] Create, edit and delete widgets from the Widgets tab (delete asks for confirmation)
+- [x] Live sandboxed preview with a CSP that blocks network access, debounced by 300 ms
+- [x] ID rename validates the pattern and rewrites matching `custom:<id>` layout references
+- [x] Per-widget validation: blank HTML, external resources, duplicate IDs and the 256 KB payload cap
+- [x] Live payload meter with HTML/CSS/JS byte counts
+- [x] Import, export and clear the bundle; authored widgets persist in IndexedDB
 - [ ] Placeholder app icons; optional icon sidecar later

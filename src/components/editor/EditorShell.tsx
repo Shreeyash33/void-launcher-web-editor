@@ -480,6 +480,19 @@ export function EditorShell() {
     flash("info", "Cleared the widget bundle. Custom widget placements remain as placeholders.");
   };
 
+  const handleWidgetRename = (oldId: string, nextId: string) => {
+    const next = cloneLayout(layout);
+    let changed = false;
+    next.items = next.items.map((item) => {
+      if (item.referenceId === `custom:${oldId}`) {
+        changed = true;
+        return { ...item, referenceId: `custom:${nextId}` };
+      }
+      return item;
+    });
+    if (changed) setLayout(next);
+  };
+
   const handleImportFile = async (file: File) => {
     try {
       const text = await file.text();
@@ -859,6 +872,8 @@ export function EditorShell() {
                 onImport={() => bundleRef.current?.click()}
                 onExport={handleBundleExport}
                 onClear={handleBundleClear}
+                onChange={setBundle}
+                onRename={handleWidgetRename}
               />
             ) : tab === "apps" ? (
               <AppsPanel

@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { formatBytes, widgetPayloadBytes, type BundleIssue } from "@/lib/bundle";
-import type { WidgetBundle } from "@/lib/model";
+import type { CustomWidgetDefinition, WidgetBundle } from "@/lib/model";
+import { WidgetEditorDialog } from "./WidgetEditorDialog";
 
 interface WidgetsPanelProps {
   bundle: WidgetBundle | null;
@@ -9,18 +11,80 @@ interface WidgetsPanelProps {
   onImport: () => void;
   onExport: () => void;
   onClear: () => void;
+  onChange: (bundle: WidgetBundle) => void;
+  onRename: (oldId: string, newId: string) => void;
 }
 
-export function WidgetsPanel({ bundle, issues, onImport, onExport, onClear }: WidgetsPanelProps) {
+function nextWidgetId(widgets: CustomWidgetDefinition[]): string {
+  let index = 1;
+  while (widgets.some((widget) => widget.id === `widget-${index}`)) index += 1;
+  return `widget-${index}`;
+}
+
+function newWidget(widgets: CustomWidgetDefinition[]): CustomWidgetDefinition {
+  return {
+    id: nextWidgetId(widgets),
+    name: "New widget",
+    runtime: "WEBVIEW",
+    colSpan: 4,
+    rowSpan: 2,
+    minColSpan: 1,
+    minRowSpan: 1,
+    allowResize: true,
+    allowOverlap: true,
+    html: '<div class="widget">\n  <h2>Hello</h2>\n  <p>Edit this widget</p>\n</div>',
+    css: ".widget {\n  padding: 16px;\n  font-family: system-ui, sans-serif;\n}\n\nh2 { margin: 0 0 4px; font-size: 20px; }\np { margin: 0; opacity: 0.7; }",
+    js: "",
+  };
+}
+
+export function WidgetsPanel({
+  bundle,
+  issues,
+  onImport,
+  onExport,
+  onClear,
+  onChange,
+  onRename,
+}: WidgetsPanelProps) {
+  const [editingId, setEditingId] = useState<string | null>(null);
   const errors = issues.filter((issue) => issue.severity === "error");
   const warnings = issues.filter((issue) => issue.severity === "warning");
+  const widgets = bundle?.widgets ?? [];
+  const editing = widgets.find((widget) => widget.id === editingId) ?? null;
+
+  const createWidget = () => {
+    const widget = newWidget(widgets);
+    onChange({ version: 1, widgets: [...widgets, widget] });
+    setEditingId(widget.id);
+  };
+
+  const updateWidget = (id: string, patch: Partial<CustomWidgetDefinition>) => {
+    if (!bundle) return;
+    onChange({ ...bundle, widgets: bundle.widgets.map((widget) => (widget.id === id ? { ...widget, ...patch } : widget)) });
+  };
+
+  const renameWidget = (oldId: string, nextId: string) => {
+    if (!bundle) return;
+    onChange({ ...bundle, widgets: bundle.widgets.map((widget) => (widget.id === oldId ? { ...widget, id: nextId } : widget)) });
+    onRename(oldId, nextId);
+    setEditingId(nextId);
+  };
+
+  const deleteWidget = (id: string) => {
+    if (!bundle) return;
+    onChange({ ...bundle, widgets: bundle.widgets.filter((widget) => widget.id !== id) });
+    setEditingId(null);
+  };
 
   return (
     <div className="flex h-full w-full flex-col overflow-y-auto bg-[#0e0e0e]">
       <div className="border-b border-[#1e1e1e] px-4 py-4">
         <p className="font-mono text-[9px] uppercase tracking-[0.25em] text-[#6b6157]">Widgets</p>
         <h2 className="mt-1 text-sm font-semibold text-[#ededed]">
-          {bundle ? `${bundle.widgets.length} custom ${bundle.widgets.length === 1 ? "widget" : "widgets"}` : "No bundle loaded"}
+          {bundle
+            ? `${bundle.widgets.length} custom ${bundle.widgets.length === 1 ? "widget" : "widgets"}`
+            : "No bundle loaded"}
         </h2>
         <p className="mt-1 text-[10px] leading-relaxed text-[#6b6157]">
           The bundle sidecar defines <span className="font-mono">custom:&lt;id&gt;</span> widgets. Layout items
@@ -54,6 +118,16 @@ export function WidgetsPanel({ bundle, issues, onImport, onExport, onClear }: Wi
         </button>
       </div>
 
+      <div className="border-b border-[#1e1e1e] px-4 py-3">
+        <button
+          type="button"
+          className="w-full rounded-lg border border-[#e6e2d8] bg-[#e6e2d8]/10 px-2 py-2 font-mono text-[9px] uppercase tracking-wider text-[#ededed] transition hover:bg-[#e6e2d8] hover:text-[#080808]"
+          onClick={createWidget}
+        >
+          + New widget
+        </button>
+      </div>
+
       {(errors.length > 0 || warnings.length > 0) && (
         <ul className="divide-y divide-[#1a1a1a] border-b border-[#1e1e1e]">
           {issues.map((issue, index) => (
@@ -71,41 +145,51 @@ export function WidgetsPanel({ bundle, issues, onImport, onExport, onClear }: Wi
         </ul>
       )}
 
-      {!bundle ? (
+      {widgets.length === 0 ? (
         <div className="px-4 py-4 text-[11px] leading-relaxed text-[#a8a29a]">
-          Import <span className="font-mono text-[#e6e2d8]">voidlauncher-widgets.json</span> exported from the phone
-          to place custom widgets on the grid. A layout-only import works without it.
-        </div>
-      ) : bundle.widgets.length === 0 ? (
-        <div className="px-4 py-4 text-[11px] leading-relaxed text-[#a8a29a]">
-          This bundle is valid but empty. The launcher exports an empty bundle on purpose so export → import →
-          export stays stable.
+          {bundle
+            ? "This bundle is valid but empty. Use New widget to author one, or import voidlauncher-widgets.json from the phone."
+            : "Import voidlauncher-widgets.json exported from the phone, or start a bundle with New widget. A layout-only import works without it."}
         </div>
       ) : (
         <ul className="divide-y divide-[#1a1a1a]">
-          {bundle.widgets.map((widget) => (
-            <li key={widget.id} className="px-4 py-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="min-w-0 truncate text-xs text-[#ededed]">{widget.name || widget.id}</span>
+          {widgets.map((widget) => (
+            <li key={widget.id}>
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 px-4 py-2.5 text-left transition hover:bg-[#151515]"
+                onClick={() => setEditingId(widget.id)}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs text-[#ededed]">{widget.name || widget.id}</span>
+                  <span className="mt-0.5 block truncate font-mono text-[9px] text-[#6b6157]">
+                    {widget.id} · {widget.colSpan}×{widget.rowSpan} · {formatBytes(widgetPayloadBytes(widget))}
+                  </span>
+                </span>
                 <span className="shrink-0 rounded bg-[#202020] px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-wider text-[#a8a29a]">
                   {widget.runtime}
                 </span>
-              </div>
-              <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[9px] text-[#6b6157]">
-                <span className="truncate">{widget.id}</span>
-                <span className="shrink-0">
-                  {widget.colSpan}×{widget.rowSpan} · {formatBytes(widgetPayloadBytes(widget))}
-                </span>
-              </div>
+              </button>
             </li>
           ))}
         </ul>
       )}
 
       <p className="mt-auto px-4 py-3 text-[10px] leading-relaxed text-[#4a4a4a]">
-        Widget authoring (HTML/CSS/JS editing with live preview) is a later step. For now the bundle is imported,
-        validated and placed as-is.
+        Widgets run in the launcher&apos;s sandboxed WebView. Keep HTML, CSS and JavaScript inline and under 256 KB.
       </p>
+
+      {editing && (
+        <WidgetEditorDialog
+          widget={editing}
+          existingIds={widgets.map((widget) => widget.id).filter((id) => id !== editing.id)}
+          issues={issues}
+          onChange={(patch) => updateWidget(editing.id, patch)}
+          onRename={(nextId) => renameWidget(editing.id, nextId)}
+          onDelete={() => deleteWidget(editing.id)}
+          onClose={() => setEditingId(null)}
+        />
+      )}
     </div>
   );
 }
