@@ -56,7 +56,7 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] Header wraps on narrower windows without horizontal overflow
 - [x] Live-region announcements for notices
 - [ ] True mobile drawer for the right inspector panel
-- [ ] Full focus trap inside dialogs (autofocus and Escape only for now)
+- [x] Focus trap inside the transfer dialog, with focus restored on close
 
 ## 6. Themes — **done (v1)**
 

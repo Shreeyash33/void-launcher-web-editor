@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { formatBytes } from "@/lib/bundle";
 import type { LayoutDocument, WidgetBundle } from "@/lib/model";
@@ -30,6 +30,17 @@ export function TransferDialog({
   onNotice,
 }: TransferDialogProps) {
   const [shareSupported, setShareSupported] = useState(false);
+  const [previousFocus] = useState<HTMLElement | null>(() =>
+    typeof document !== "undefined" && document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null,
+  );
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   const files = useMemo(() => buildShareFiles(layout, bundle), [layout, bundle]);
   const encoded = useMemo(() => encodeTransfer({ layout, bundle }), [layout, bundle]);
@@ -53,12 +64,39 @@ export function TransferDialog({
   }, [files]);
 
   useEffect(() => {
+    const node = dialogRef.current;
+    if (!node) return;
+    const selector =
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const focusables = () => Array.from(node.querySelectorAll<HTMLElement>(selector));
+    focusables()[0]?.focus();
+
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = focusables();
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
+
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      previousFocus?.focus();
+    };
+  }, [previousFocus]);
 
   const handleShare = async () => {
     try {
@@ -97,6 +135,7 @@ export function TransferDialog({
         onClick={onClose}
       />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="transfer-title"
