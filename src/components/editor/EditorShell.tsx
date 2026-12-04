@@ -52,6 +52,7 @@ export function EditorShell() {
   const [tab, setTab] = useState<Tab>("inspect");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [transferOpen, setTransferOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const inventoryRef = useRef<HTMLInputElement>(null);
   const bundleRef = useRef<HTMLInputElement>(null);
@@ -438,6 +439,15 @@ export function EditorShell() {
     updateItem,
   ]);
 
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPanelOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [panelOpen]);
+
   const handleInventoryFile = async (file: File) => {
     try {
       const text = await file.text();
@@ -606,6 +616,16 @@ export function EditorShell() {
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <button
+            type="button"
+            aria-label="Open inspector panel"
+            aria-expanded={panelOpen}
+            aria-controls="editor-panel"
+            className="rounded-lg border border-[#3a3a3a] bg-[#141414] px-2.5 py-1.5 font-mono text-[10px] text-[#a8a29a] transition hover:border-[#e6e2d8] hover:text-[#e6e2d8] md:hidden"
+            onClick={() => setPanelOpen(true)}
+          >
+            Panel
+          </button>
           <button
             type="button"
             aria-label="Undo"
@@ -791,7 +811,31 @@ export function EditorShell() {
           )}
         </main>
 
-        <aside className="flex w-80 shrink-0 flex-col border-l border-[#1e1e1e] bg-[#0e0e0e]">
+        {panelOpen && (
+          <button
+            type="button"
+            aria-label="Close inspector panel"
+            className="fixed inset-0 z-30 cursor-default bg-black/60 md:hidden"
+            onClick={() => setPanelOpen(false)}
+          />
+        )}
+
+        <aside
+          id="editor-panel"
+          className={`fixed inset-y-0 right-0 z-40 flex w-[min(20rem,calc(100vw-3rem))] shrink-0 flex-col border-l border-[#1e1e1e] bg-[#0e0e0e] transition-transform duration-200 md:static md:z-auto md:w-80 md:translate-x-0 ${
+            panelOpen ? "" : "translate-x-full"
+          }`}
+        >
+          <div className="flex shrink-0 items-center justify-between border-b border-[#1e1e1e] px-3 py-2 md:hidden">
+            <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#6b6157]">Inspector</span>
+            <button
+              type="button"
+              className="rounded-lg border border-[#3a3a3a] bg-[#141414] px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-[#a8a29a] transition hover:border-[#e6e2d8] hover:text-[#e6e2d8]"
+              onClick={() => setPanelOpen(false)}
+            >
+              Close
+            </button>
+          </div>
           <div className="flex shrink-0 border-b border-[#1e1e1e]">
             <button
               type="button"

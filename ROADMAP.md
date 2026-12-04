@@ -55,7 +55,7 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] Persistent save-error banner instead of only a small header label
 - [x] Header wraps on narrower windows without horizontal overflow
 - [x] Live-region announcements for notices
-- [ ] True mobile drawer for the right inspector panel
+- [x] True mobile drawer for the right inspector panel (backdrop, Escape to close)
 - [x] Focus trap inside the transfer dialog, with focus restored on close
 
 ## 6. Themes — **done (v1)**
