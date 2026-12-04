@@ -25,6 +25,7 @@ import { useInventoryStore } from "@/lib/useInventoryStore";
 import { useLayoutStore } from "@/lib/useLayoutStore";
 import { findNewStrandingError, validateLayout, type ValidationIssue } from "@/lib/validate";
 import { GridView } from "./GridView";
+import { AppsPanel } from "./AppsPanel";
 import { Inspector } from "./Inspector";
 import { LayoutPanel } from "./LayoutPanel";
 import { MapEditor } from "./MapEditor";
@@ -34,7 +35,7 @@ import { TransferDialog } from "./TransferDialog";
 import { clearTransferHash, readTransferFromLocation } from "@/lib/transfer";
 
 type Notice = { kind: "error" | "info"; text: string };
-type Tab = "inspect" | "layout" | "widgets" | "issues";
+type Tab = "inspect" | "layout" | "widgets" | "apps" | "issues";
 
 function pageLabel(page: Page): string {
   return page.title || `Page ${page.coordX},${page.coordY}`;
@@ -781,7 +782,7 @@ export function EditorShell() {
           <div className="flex shrink-0 border-b border-[#1e1e1e]">
             <button
               type="button"
-              className={`flex-1 px-3 py-2.5 font-mono text-[10px] uppercase tracking-[0.15em] transition ${
+              className={`flex-1 px-1.5 py-2.5 font-mono text-[9px] uppercase tracking-[0.12em] transition ${
                 tab === "inspect" ? "text-[#ededed]" : "text-[#6b6157] hover:text-[#a8a29a]"
               }`}
               onClick={() => setTab("inspect")}
@@ -790,7 +791,7 @@ export function EditorShell() {
             </button>
             <button
               type="button"
-              className={`flex-1 px-3 py-2.5 font-mono text-[10px] uppercase tracking-[0.15em] transition ${
+              className={`flex-1 px-1.5 py-2.5 font-mono text-[9px] uppercase tracking-[0.12em] transition ${
                 tab === "layout" ? "text-[#ededed]" : "text-[#6b6157] hover:text-[#a8a29a]"
               }`}
               onClick={() => setTab("layout")}
@@ -799,7 +800,7 @@ export function EditorShell() {
             </button>
             <button
               type="button"
-              className={`flex-1 px-3 py-2.5 font-mono text-[10px] uppercase tracking-[0.15em] transition ${
+              className={`flex-1 px-1.5 py-2.5 font-mono text-[9px] uppercase tracking-[0.12em] transition ${
                 tab === "widgets" ? "text-[#ededed]" : "text-[#6b6157] hover:text-[#a8a29a]"
               }`}
               onClick={() => setTab("widgets")}
@@ -808,14 +809,23 @@ export function EditorShell() {
             </button>
             <button
               type="button"
-              className={`flex flex-1 items-center justify-center gap-1.5 px-3 py-2.5 font-mono text-[10px] uppercase tracking-[0.15em] transition ${
+              className={`flex-1 px-1.5 py-2.5 font-mono text-[9px] uppercase tracking-[0.12em] transition ${
+                tab === "apps" ? "text-[#ededed]" : "text-[#6b6157] hover:text-[#a8a29a]"
+              }`}
+              onClick={() => setTab("apps")}
+            >
+              Apps
+            </button>
+            <button
+              type="button"
+              className={`flex flex-1 items-center justify-center gap-1 px-1.5 py-2.5 font-mono text-[9px] uppercase tracking-[0.12em] transition ${
                 tab === "issues" ? "text-[#ededed]" : "text-[#6b6157] hover:text-[#a8a29a]"
               }`}
               onClick={() => setTab("issues")}
             >
               Issues
               <span
-                className={`rounded px-1 text-[9px] ${
+                className={`rounded px-1 text-[8px] ${
                   errorCount === 0 ? "bg-[#1f3a25] text-[#4ade80]" : "bg-[#3a1414] text-[#ef4444]"
                 }`}
               >
@@ -849,6 +859,12 @@ export function EditorShell() {
                 onImport={() => bundleRef.current?.click()}
                 onExport={handleBundleExport}
                 onClear={handleBundleClear}
+              />
+            ) : tab === "apps" ? (
+              <AppsPanel
+                layout={layout}
+                inventoryApps={inventory?.apps ?? []}
+                onChange={(customizations) => updateSettings({ customizations })}
               />
             ) : (
               <ValidationPanel issues={allIssues} onSelectIssue={handleSelectIssue} />

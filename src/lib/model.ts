@@ -1,4 +1,4 @@
-import { normalizeBackgrounds } from "./background";
+import { normalizeArgb, normalizeBackgrounds } from "./background";
 
 export type PageType = "HOME" | "WIDGET" | "APP_DRAWER";
 export type GridItemType = "APP_SHORTCUT" | "WIDGET";
@@ -294,6 +294,46 @@ function normalizeItem(raw: unknown): GridItem | null {
   };
 }
 
+const FONT_FAMILIES = ["MONOSPACE", "SANS", "SERIF", "DISPLAY"];
+const FONT_WEIGHTS = ["LIGHT", "NORMAL", "MEDIUM", "BOLD"];
+const TEXT_ALIGNS = ["START", "CENTER", "END"];
+const TEXT_TRANSFORMS = ["NONE", "LOWERCASE", "UPPERCASE"];
+
+function asNullableNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function normalizeCustomizations(raw: unknown): AppCustomization[] {
+  if (!Array.isArray(raw)) return [];
+  const result = new Map<string, AppCustomization>();
+  for (const entry of raw) {
+    const c = asObject(entry);
+    if (!c) continue;
+    const packageName = asString(c.packageName).trim();
+    if (!packageName) continue;
+    const fontFamily = asString(c.fontFamily);
+    const fontWeight = asString(c.fontWeight);
+    const textAlign = asString(c.textAlign);
+    const textTransform = asString(c.textTransform);
+    const nickname = asString(c.customNickname).trim();
+    const textColor = asString(c.textColorHex).trim();
+    result.set(packageName, {
+      packageName,
+      isFavorite: c.isFavorite === true,
+      isHidden: c.isHidden === true,
+      customNickname: nickname || null,
+      fontFamily: FONT_FAMILIES.includes(fontFamily) ? fontFamily : null,
+      fontSizeSp: asNullableNumber(c.fontSizeSp),
+      fontWeight: FONT_WEIGHTS.includes(fontWeight) ? fontWeight : null,
+      letterSpacingSp: asNullableNumber(c.letterSpacingSp),
+      textColorHex: textColor ? normalizeArgb(textColor) ?? textColor : null,
+      textAlign: TEXT_ALIGNS.includes(textAlign) ? textAlign : null,
+      textTransform: TEXT_TRANSFORMS.includes(textTransform) ? textTransform : null,
+    });
+  }
+  return [...result.values()];
+}
+
 export function normalizeLayout(raw: unknown): LayoutDocument {
   const r = asObject(raw);
   if (!r) return createCanonicalLayout();
@@ -320,7 +360,7 @@ export function normalizeLayout(raw: unknown): LayoutDocument {
     pages,
     edges,
     items,
-    customizations: Array.isArray(r.customizations) ? (r.customizations as AppCustomization[]) : [],
+    customizations: normalizeCustomizations(r.customizations),
   };
 }
 

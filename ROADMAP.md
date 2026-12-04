@@ -58,7 +58,7 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [ ] True mobile drawer for the right inspector panel
 - [ ] Full focus trap inside dialogs (autofocus and Escape only for now)
 
-## 6. Themes — **partly done**
+## 6. Themes — **done (v1)**
 
 - [x] Theme selector: `SYSTEM`, `DARK`, `LIGHT`, `CUSTOM`
 - [x] Orientation selector and coordinate-detail toggle
@@ -69,7 +69,7 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] Background editor: global and per-page colour backgrounds with opacity
 - [x] Background editor: global and per-page gradients (2–5 stops, positions, opacity, angle)
 - [x] Background editor: image backgrounds (file picker, token, 2 MiB cap, magic-byte preview)
-- [ ] App customization editor: nickname, font, size, weight, colour, alignment
+- [x] App customization editor: nickname, favourite/hidden, font, size, weight, spacing, colour, alignment, case
 
 ## 7. Custom widget authoring
 
