@@ -98,7 +98,72 @@ export function backgroundCss(background: Background | null | undefined): string
       .join(", ");
     return `linear-gradient(${angle}deg, ${list})`;
   }
+  if (background.kind === "IMAGE") {
+    const url = imageDataUrl(background);
+    return url ? `url("${url}") center / cover no-repeat` : null;
+  }
   return null;
+}
+
+/** Raw exported images are capped at 2 MiB by the launcher. */
+export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+
+function firstBytes(base64: string, count: number): Uint8Array {
+  try {
+    const binary = atob(base64.slice(0, Math.ceil(count / 3) * 4));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  } catch {
+    return new Uint8Array(0);
+  }
+}
+
+/** The backup has no MIME field, so previews sniff the magic bytes. */
+export function sniffImageMime(base64: string | null | undefined): string {
+  if (!base64) return "image/png";
+  const bytes = firstBytes(base64, 12);
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+    return "image/png";
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (bytes.length >= 4 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) {
+    return "image/gif";
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+  if (bytes.length >= 2 && bytes[0] === 0x42 && bytes[1] === 0x4d) {
+    return "image/bmp";
+  }
+  return "image/png";
+}
+
+export function imageDataUrl(background: Background | null | undefined): string | null {
+  if (!background || background.kind !== "IMAGE" || !background.imageBase64) return null;
+  return `data:${sniffImageMime(background.imageBase64)};base64,${background.imageBase64}`;
+}
+
+export function sanitizeImageToken(name: string): string {
+  const base = name.replace(/\.[^.]+$/, "");
+  const clean = base
+    .replace(/[^A-Za-z0-9._-]/g, "-")
+    .replace(/^[.-]+/, "")
+    .slice(0, 64);
+  if (!clean || clean === "." || clean === "..") return "background";
+  return clean;
 }
 
 export function getBackground(

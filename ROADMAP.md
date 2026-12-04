@@ -68,7 +68,7 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] WCAG contrast checks for body text and surface text
 - [x] Background editor: global and per-page colour backgrounds with opacity
 - [x] Background editor: global and per-page gradients (2–5 stops, positions, opacity, angle)
-- [ ] Background editor: image backgrounds (token + base64, 2 MiB cap)
+- [x] Background editor: image backgrounds (file picker, token, 2 MiB cap, magic-byte preview)
 - [ ] App customization editor: nickname, font, size, weight, colour, alignment
 
 ## 7. Custom widget authoring

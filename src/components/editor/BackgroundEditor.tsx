@@ -1,16 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   backgroundCss,
   buildGradientSpec,
   defaultColorBackground,
   defaultGradientBackground,
   getBackground,
+  imageDataUrl,
+  MAX_IMAGE_BYTES,
   normalizeArgb,
   parseArgb,
   parseGradientSpec,
   removeBackground,
+  sanitizeImageToken,
   toArgb,
   toRgbHex,
   upsertBackground,
@@ -56,6 +59,8 @@ function KindButton({
 export function BackgroundEditor({ layout, onChange }: BackgroundEditorProps) {
   const [target, setTarget] = useState<"GLOBAL" | "PAGE">("GLOBAL");
   const [pageKey, setPageKey] = useState(() => `${layout.homeCoordX},${layout.homeCoordY}`);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const page = useMemo<Page | null>(() => {
     const found = layout.pages.find((entry) => `${entry.coordX},${entry.coordY}` === pageKey);
@@ -138,7 +143,53 @@ export function BackgroundEditor({ layout, onChange }: BackgroundEditorProps) {
     apply({ ...current, kind: "GRADIENT", gradientAngle: angle });
   };
 
+  const onPickImage = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setImageError("That file is not an image.");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setImageError(`That image is ${(file.size / 1024 / 1024).toFixed(2)} MiB. The limit is 2 MiB.`);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      const comma = result.indexOf(",");
+      const base64 = comma >= 0 ? result.slice(comma + 1) : "";
+      if (!base64) {
+        setImageError("Could not read that image.");
+        return;
+      }
+      setImageError(null);
+      apply({
+        scope: target,
+        ...(target === "PAGE" && page ? { pageCoordX: page.coordX, pageCoordY: page.coordY } : {}),
+        kind: "IMAGE",
+        imageToken: sanitizeImageToken(file.name),
+        imageBase64: base64,
+      });
+    };
+    reader.onerror = () => setImageError("Could not read that image.");
+    reader.readAsDataURL(file);
+  };
+
+  const setImageToken = (value: string) => {
+    if (!current) return;
+    const clean = value.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 64);
+    apply({ ...current, imageToken: clean && clean !== "." && clean !== ".." ? clean : null });
+  };
+
   const previewCss = backgroundCss(current);
+  const imageBytes = current?.imageBase64 ? Math.round((current.imageBase64.length * 3) / 4) : 0;
+  const imageSizeLabel = !imageBytes
+    ? "no bytes"
+    : imageBytes < 1024
+      ? `${imageBytes} B`
+      : `${Math.round(imageBytes / 1024)} KB`;
 
   return (
     <div className="space-y-2.5">
@@ -212,10 +263,27 @@ export function BackgroundEditor({ layout, onChange }: BackgroundEditorProps) {
         >
           Gradient
         </KindButton>
-        <KindButton disabled title="Image backgrounds land in the next slice">
+        <KindButton
+          active={current?.kind === "IMAGE"}
+          disabled={target === "PAGE" && !page}
+          onClick={() => fileInputRef.current?.click()}
+        >
           Image
         </KindButton>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={onPickImage}
+        />
       </div>
+
+      {imageError && (
+        <p className="rounded-lg border border-[#ef4444]/40 bg-[#ef4444]/10 px-2.5 py-1.5 text-[10px] text-[#fca5a5]">
+          {imageError}
+        </p>
+      )}
 
       {current?.kind === "COLOR" && (
         <div className="space-y-2 rounded-lg border border-[#2f2f2f] bg-[#0b0b0b] p-2.5">
@@ -338,6 +406,56 @@ export function BackgroundEditor({ layout, onChange }: BackgroundEditorProps) {
               onChange={(event) => setAngle(Number(event.target.value))}
             />
           </label>
+        </div>
+      )}
+
+      {current?.kind === "IMAGE" && (
+        <div className="space-y-2 rounded-lg border border-[#2f2f2f] bg-[#0b0b0b] p-2.5">
+          {current.imageBase64 ? (
+            <div className="overflow-hidden rounded border border-[#242424]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imageDataUrl(current) ?? ""}
+                alt="Background preview"
+                className="h-20 w-full object-cover"
+              />
+            </div>
+          ) : (
+            <p className="rounded border border-[#242424] bg-[#0e0e0e] px-2 py-3 text-center text-[10px] text-[#6b6157]">
+              No image bytes in this row. The device may already have the file.
+            </p>
+          )}
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[9px] uppercase tracking-wider text-[#6b6157]">
+              {imageSizeLabel}
+            </span>
+            <button
+              type="button"
+              className="rounded border border-[#2f2f2f] px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider text-[#a8a29a] transition hover:border-[#e6e2d8] hover:text-[#e6e2d8]"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {current.imageBase64 ? "Replace" : "Choose image"}
+            </button>
+          </div>
+
+          <label className="block">
+            <span className="flex items-center justify-between text-[10px] text-[#a8a29a]">
+              <span>Token</span>
+              <span className="font-mono text-[9px] text-[#6b6157]">flat filename</span>
+            </span>
+            <input
+              value={current.imageToken ?? ""}
+              placeholder="background"
+              spellCheck={false}
+              className="mt-1 w-full rounded-lg border border-[#2f2f2f] bg-[#0e0e0e] px-2 py-1.5 font-mono text-[10px] text-[#ededed] outline-none focus:border-[#e6e2d8]"
+              onChange={(event) => setImageToken(event.target.value)}
+            />
+          </label>
+          <p className="text-[10px] leading-relaxed text-[#6b6157]">
+            PNG, JPEG, GIF, WebP or BMP up to 2 MiB. The token is the flat filename the launcher
+            writes under <span className="font-mono">backgrounds/</span>.
+          </p>
         </div>
       )}
 
