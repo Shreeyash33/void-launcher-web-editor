@@ -36,7 +36,7 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] Unknown-key preservation for root/page/edge/item/background/customization/widget data
 - [x] Export and transfer strip internal `__extra` bags; known keys always win over preserved ones
 - [x] Compile-and-run round-trip check: `npm run test:roundtrip`
-- [ ] Round-trip verification against the Android app (needs a device test)
+- [ ] Round-trip verification against the Android app — request sent in `Shared/WEB_EDITOR_ROUNDTRIP_REQUEST_v1.md`, response pending
 
 ## 4. Transfer method — **done (v1)**
 
@@ -46,7 +46,7 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] Pasting a transfer link into an open tab applies it through a `hashchange` listener
 - [x] Loopback warning so a localhost QR is not mistaken for a working phone link
 - [x] Transfer dialog warns when the layout still has validation issues
-- [ ] Verify the QR flow against the deployed Vercel URL
+- [ ] Verify the QR flow against the deployed Vercel URL — deferred by the user until the app is near shipping
 
 ## 5. UI polish — **partly done**
 
