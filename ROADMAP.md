@@ -24,6 +24,7 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] System widget placement using the inventory's minimum spans
 - [x] Item bounds follow `col + colSpan <= gridCols` so exports pass Android validation
 - [x] Custom widget placement (`custom:<id>`) from the imported bundle
+- [x] Missing-widget warning with a one-click Create action, plus a MISSING badge on orphaned grid items
 
 ## 3. Import / export module — **done (v1)**
 

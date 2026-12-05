@@ -60,6 +60,17 @@ export function EditorShell() {
 
   const issues = useMemo(() => validateLayout(layout), [layout]);
   const bundleIssues = useMemo(() => (bundle ? validateBundle(bundle) : []), [bundle]);
+  const missingWidgetRefs = useMemo(() => {
+    const defined = new Set((bundle?.widgets ?? []).map((widget) => widget.id));
+    const missing = new Set<string>();
+    for (const item of layout.items) {
+      if (item.referenceId.startsWith("custom:")) {
+        const id = item.referenceId.slice(7);
+        if (id && !defined.has(id)) missing.add(id);
+      }
+    }
+    return [...missing];
+  }, [layout.items, bundle]);
   const allIssues = useMemo<ValidationIssue[]>(
     () => [
       ...issues,
@@ -918,6 +929,7 @@ export function EditorShell() {
               <WidgetsPanel
                 bundle={bundle}
                 issues={bundleIssues}
+                missingRefs={missingWidgetRefs}
                 onImport={() => bundleRef.current?.click()}
                 onExport={handleBundleExport}
                 onClear={handleBundleClear}

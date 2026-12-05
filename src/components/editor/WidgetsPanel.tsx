@@ -8,6 +8,7 @@ import { WidgetEditorDialog } from "./WidgetEditorDialog";
 interface WidgetsPanelProps {
   bundle: WidgetBundle | null;
   issues: BundleIssue[];
+  missingRefs: string[];
   onImport: () => void;
   onExport: () => void;
   onClear: () => void;
@@ -41,6 +42,7 @@ function newWidget(widgets: CustomWidgetDefinition[]): CustomWidgetDefinition {
 export function WidgetsPanel({
   bundle,
   issues,
+  missingRefs,
   onImport,
   onExport,
   onClear,
@@ -53,8 +55,8 @@ export function WidgetsPanel({
   const widgets = bundle?.widgets ?? [];
   const editing = widgets.find((widget) => widget.id === editingId) ?? null;
 
-  const createWidget = () => {
-    const widget = newWidget(widgets);
+  const createWidget = (id?: string) => {
+    const widget = id ? { ...newWidget(widgets), id } : newWidget(widgets);
     onChange({ version: 1, widgets: [...widgets, widget] });
     setEditingId(widget.id);
   };
@@ -122,11 +124,37 @@ export function WidgetsPanel({
         <button
           type="button"
           className="w-full rounded-lg border border-[#e6e2d8] bg-[#e6e2d8]/10 px-2 py-2 font-mono text-[9px] uppercase tracking-wider text-[#ededed] transition hover:bg-[#e6e2d8] hover:text-[#080808]"
-          onClick={createWidget}
+          onClick={() => createWidget()}
         >
           + New widget
         </button>
       </div>
+
+      {missingRefs.length > 0 && (
+        <div className="border-b border-[#1e1e1e] bg-[#1a1210] px-4 py-3">
+          <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-[#d9a441]">
+            Missing widget{missingRefs.length === 1 ? "" : "s"} · {missingRefs.length}
+          </p>
+          <p className="mt-1 text-[11px] leading-snug text-[#c9c4bb]">
+            The layout references {missingRefs.length === 1 ? "a widget" : "widgets"} that this bundle does not
+            define. Placeholders stay in place until you create or import them.
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {missingRefs.map((id) => (
+              <li key={id} className="flex items-center justify-between gap-2 rounded-lg border border-[#2f2f2f] bg-[#141414] px-2 py-1.5">
+                <span className="min-w-0 truncate font-mono text-[10px] text-[#e6e2d8]">custom:{id}</span>
+                <button
+                  type="button"
+                  className="shrink-0 rounded border border-[#e6e2d8] bg-[#e6e2d8]/10 px-2 py-0.5 font-mono text-[8px] uppercase tracking-wider text-[#ededed] transition hover:bg-[#e6e2d8] hover:text-[#080808]"
+                  onClick={() => createWidget(id)}
+                >
+                  Create
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {(errors.length > 0 || warnings.length > 0) && (
         <ul className="divide-y divide-[#1a1a1a] border-b border-[#1e1e1e]">

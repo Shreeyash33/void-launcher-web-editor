@@ -560,6 +560,12 @@ export function GridView({
                           {(itemTitle(item).split(".").pop() ?? "?").slice(0, 1).toUpperCase()}
                         </span>
                       )}
+                      {item.referenceId.startsWith("custom:") &&
+                        !(bundle?.widgets ?? []).some((widget) => widget.id === item.referenceId.slice(7)) && (
+                          <span className="shrink-0 rounded bg-[#3a1414] px-1 py-0.5 font-mono text-[7px] uppercase tracking-wider text-[#ef4444]">
+                            Missing
+                          </span>
+                        )}
                     </div>
                     <span className="truncate font-mono text-[7px] leading-tight text-[#6b6157]">
                       {item.referenceId.startsWith("builtin:") ? item.referenceId : itemTitle(item)}
