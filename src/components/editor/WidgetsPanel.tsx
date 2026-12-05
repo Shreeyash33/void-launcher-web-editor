@@ -61,6 +61,7 @@ export function WidgetsPanel({
   onRename,
 }: WidgetsPanelProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const errors = issues.filter((issue) => issue.severity === "error");
   const warnings = issues.filter((issue) => issue.severity === "warning");
   const widgets = bundle?.widgets ?? [];
@@ -144,10 +145,22 @@ export function WidgetsPanel({
         <button
           type="button"
           disabled={!bundle}
-          className="rounded-lg border border-[#3a3a3a] bg-[#141414] px-2 py-1.5 font-mono text-[9px] uppercase tracking-wider text-[#a8a29a] transition hover:border-[#ef4444] hover:text-[#ef4444] disabled:cursor-not-allowed disabled:opacity-40"
-          onClick={onClear}
+          className={`rounded-lg border px-2 py-1.5 font-mono text-[9px] uppercase tracking-wider transition disabled:cursor-not-allowed disabled:opacity-40 ${
+            confirmClear
+              ? "border-[#ef4444] bg-[#ef4444]/15 text-[#ef4444]"
+              : "border-[#3a3a3a] bg-[#141414] text-[#a8a29a] hover:border-[#ef4444] hover:text-[#ef4444]"
+          }`}
+          onClick={() => {
+            if (confirmClear) {
+              setConfirmClear(false);
+              onClear();
+            } else {
+              setConfirmClear(true);
+            }
+          }}
+          onBlur={() => setConfirmClear(false)}
         >
-          Clear
+          {confirmClear ? "Confirm" : "Clear"}
         </button>
       </div>
 

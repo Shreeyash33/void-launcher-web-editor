@@ -61,6 +61,8 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] True mobile drawer for the right inspector panel (backdrop, Escape to close)
 - [x] Mobile GRID page switcher and widget palette drawer
 - [x] Focus trap inside the transfer dialog, with focus restored on close
+- [x] Two-step confirmation for page deletion and clearing the widget bundle
+- [x] Mobile inspector drawer focuses its Close button on open and restores focus to the Panel trigger
 
 ## 6. Themes — **done (v1)**
 

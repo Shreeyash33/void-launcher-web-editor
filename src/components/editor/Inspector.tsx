@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   COORD_MAX,
   COORD_MIN,
@@ -58,6 +59,11 @@ export function Inspector({
   onRemoveLink,
   onDeletePage,
 }: InspectorProps) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  useEffect(() => {
+    setConfirmDelete(false);
+  }, [page?.pageId]);
+
   if (!page) {
     return (
       <aside className="flex h-full w-full flex-col overflow-y-auto bg-[#0e0e0e]">
@@ -353,10 +359,18 @@ export function Inspector({
       <Section title="Danger zone">
         <button
           type="button"
-          className="w-full rounded-lg border border-[#4a1f1f] bg-[#1c0f0f] px-2.5 py-2 text-xs text-[#ef4444] transition hover:border-[#ef4444] hover:bg-[#2a1414]"
-          onClick={() => onDeletePage(page.pageId)}
+          className={`w-full rounded-lg border px-2.5 py-2 text-xs transition ${
+            confirmDelete
+              ? "border-[#ef4444] bg-[#ef4444]/15 text-[#ef4444]"
+              : "border-[#4a1f1f] bg-[#1c0f0f] text-[#ef4444] hover:border-[#ef4444] hover:bg-[#2a1414]"
+          }`}
+          onClick={() => {
+            if (confirmDelete) onDeletePage(page.pageId);
+            else setConfirmDelete(true);
+          }}
+          onBlur={() => setConfirmDelete(false)}
         >
-          Delete this page
+          {confirmDelete ? "Confirm delete" : "Delete this page"}
         </button>
         <p className="text-[10px] leading-relaxed text-[#6b6157]">
           Items on this page and any links to it are removed. This cannot be undone.
