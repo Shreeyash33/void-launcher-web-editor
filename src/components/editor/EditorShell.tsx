@@ -804,6 +804,10 @@ export function EditorShell() {
               bundle={bundle}
               selectedIndex={selectedItemIndex}
               onSelect={setSelectedItemIndex}
+              onSelectPage={(pageId) => {
+                setSelectedPageId(pageId);
+                setSelectedItemIndex(null);
+              }}
               onAdd={addItem}
               onUpdate={updateItem}
               onDelete={deleteItem}

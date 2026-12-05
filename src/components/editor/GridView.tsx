@@ -18,6 +18,7 @@ interface GridViewProps {
   bundle: WidgetBundle | null;
   selectedIndex: number | null;
   onSelect: (index: number | null) => void;
+  onSelectPage: (pageId: number) => void;
   onAdd: (draft: Omit<GridItem, "pageCoordX" | "pageCoordY">) => void;
   onUpdate: (index: number, patch: Partial<GridItem>) => void;
   onDelete: (index: number) => void;
@@ -67,6 +68,7 @@ export function GridView({
   bundle,
   selectedIndex,
   onSelect,
+  onSelectPage,
   onAdd,
   onUpdate,
   onDelete,
@@ -77,6 +79,7 @@ export function GridView({
   const [available, setAvailable] = useState({ width: 0, height: 0 });
   const [preview, setPreview] = useState<{ index: number; col: number; row: number; colSpan: number; rowSpan: number } | null>(null);
   const [query, setQuery] = useState("");
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   const pageItems = useMemo(() => {
     if (!page) return [] as { item: GridItem; index: number }[];
@@ -143,6 +146,7 @@ export function GridView({
       widgetKind: kind,
       allowOverlap: true,
     });
+    setPaletteOpen(false);
   };
 
   const addApp = (packageName: string) => {
@@ -160,6 +164,7 @@ export function GridView({
       referenceId: packageName,
       allowOverlap: false,
     });
+    setPaletteOpen(false);
   };
 
   const addSystemWidget = (provider: string, minColSpan: number, minRowSpan: number) => {
@@ -180,6 +185,7 @@ export function GridView({
       referenceId: provider,
       allowOverlap: false,
     });
+    setPaletteOpen(false);
   };
 
   const addCustomWidget = (widget: CustomWidgetDefinition) => {
@@ -200,6 +206,7 @@ export function GridView({
       referenceId: `custom:${widget.id}`,
       allowOverlap: widget.allowOverlap !== false,
     });
+    setPaletteOpen(false);
   };
 
   const beginDrag = (event: ReactPointerEvent<HTMLDivElement>, item: GridItem, index: number, kind: DragState["kind"]) => {
@@ -296,8 +303,31 @@ export function GridView({
 
   return (
     <div className="flex h-full min-h-0 bg-[#080808]">
-      <div className="flex w-60 shrink-0 flex-col overflow-y-auto border-r border-[#1e1e1e] bg-[#0b0b0b]">
-        <div className="border-b border-[#1e1e1e] px-3 py-2.5">
+      {paletteOpen && (
+        <button
+          type="button"
+          aria-label="Close widget palette"
+          className="fixed inset-0 z-30 cursor-default bg-black/60 md:hidden"
+          onClick={() => setPaletteOpen(false)}
+        />
+      )}
+
+      <div
+        className={`${
+          paletteOpen ? "flex" : "hidden"
+        } fixed inset-y-0 left-0 z-40 w-[min(18rem,calc(100vw-3rem))] shrink-0 flex-col overflow-y-auto border-r border-[#1e1e1e] bg-[#0b0b0b] md:static md:z-auto md:flex md:w-60`}
+      >
+        <div className="flex items-center justify-between border-b border-[#1e1e1e] px-3 py-2 md:hidden">
+          <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#6b6157]">Add to page</span>
+          <button
+            type="button"
+            className="rounded-lg border border-[#3a3a3a] bg-[#141414] px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-[#a8a29a] transition hover:border-[#e6e2d8] hover:text-[#e6e2d8]"
+            onClick={() => setPaletteOpen(false)}
+          >
+            Close
+          </button>
+        </div>
+        <div className="hidden border-b border-[#1e1e1e] px-3 py-2.5 md:block">
           <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#6b6157]">Add to page</p>
           <p className="mt-1 truncate text-xs text-[#c9c4bb]">{page.title || `Page ${page.coordX},${page.coordY}`}</p>
         </div>
@@ -407,20 +437,41 @@ export function GridView({
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-[#1e1e1e] bg-[#0b0b0b] px-4">
+        <div className="flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#1e1e1e] bg-[#0b0b0b] px-3 py-1.5 md:px-4">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="font-mono text-[10px] text-[#6b6157]">
+            <select
+              aria-label="Switch page"
+              value={page.pageId}
+              onChange={(event) => onSelectPage(Number(event.target.value))}
+              className="max-w-32 rounded-lg border border-[#2f2f2f] bg-[#0b0b0b] px-2 py-1 font-mono text-[10px] text-[#c9c4bb] outline-none focus:border-[#e6e2d8] md:hidden"
+            >
+              {layout.pages.map((entry) => (
+                <option key={entry.pageId} value={entry.pageId}>
+                  {entry.title || `Page ${entry.coordX},${entry.coordY}`}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="rounded-lg border border-[#e6e2d8] bg-[#e6e2d8]/10 px-2 py-1 font-mono text-[10px] text-[#ededed] transition hover:bg-[#e6e2d8] hover:text-[#080808] md:hidden"
+              onClick={() => setPaletteOpen(true)}
+            >
+              + Add
+            </button>
+            <span className="hidden font-mono text-[10px] text-[#6b6157] sm:inline">
               {page.coordX},{page.coordY} · {page.gridCols}×{page.gridRows}
             </span>
-            <span className="font-mono text-[10px] text-[#6b6157]">· {pageItems.length} items</span>
+            <span className="hidden font-mono text-[10px] text-[#6b6157] sm:inline">· {pageItems.length} items</span>
             <span className="hidden font-mono text-[9px] text-[#4a4a4a] lg:inline">
               · Arrows nudge, Delete removes
             </span>
           </div>
           {selected && selectedIndex !== null && (
             <div className="flex items-center gap-2">
-              <span className="max-w-48 truncate font-mono text-[10px] text-[#a8a29a]">{itemTitle(selected)}</span>
-              <span className="font-mono text-[9px] text-[#6b6157]">
+              <span className="hidden max-w-48 truncate font-mono text-[10px] text-[#a8a29a] sm:inline">
+                {itemTitle(selected)}
+              </span>
+              <span className="hidden font-mono text-[9px] text-[#6b6157] sm:inline">
                 {selected.col},{selected.row} · {selected.colSpan}×{selected.rowSpan}
               </span>
               <button

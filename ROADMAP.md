@@ -58,6 +58,7 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] Header wraps on narrower windows without horizontal overflow
 - [x] Live-region announcements for notices
 - [x] True mobile drawer for the right inspector panel (backdrop, Escape to close)
+- [x] Mobile GRID page switcher and widget palette drawer
 - [x] Focus trap inside the transfer dialog, with focus restored on close
 
 ## 6. Themes — **done (v1)**
