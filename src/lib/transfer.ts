@@ -1,6 +1,6 @@
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from "lz-string";
-import { normalizeBundle } from "./bundle";
-import { normalizeLayout, type LayoutDocument, type WidgetBundle } from "./model";
+import { normalizeBundle, serializeBundle } from "./bundle";
+import { normalizeLayout, serializeLayout, type LayoutDocument, type WidgetBundle } from "./model";
 
 export const TRANSFER_HASH_PREFIX = "#transfer=";
 
@@ -13,7 +13,12 @@ export interface TransferPayload {
 }
 
 export function encodeTransfer(payload: TransferPayload): string {
-  return compressToEncodedURIComponent(JSON.stringify(payload));
+  return compressToEncodedURIComponent(
+    JSON.stringify({
+      layout: serializeLayout(payload.layout),
+      bundle: payload.bundle ? serializeBundle(payload.bundle) : null,
+    }),
+  );
 }
 
 export function decodeTransfer(encoded: string): TransferPayload | null {
@@ -61,11 +66,15 @@ export function clearTransferHash(): void {
 
 export function buildShareFiles(layout: LayoutDocument, bundle: WidgetBundle | null): File[] {
   const files = [
-    new File([JSON.stringify(layout, null, 2)], "voidlauncher-backup.json", { type: "application/json" }),
+    new File([JSON.stringify(serializeLayout(layout), null, 2)], "voidlauncher-backup.json", {
+      type: "application/json",
+    }),
   ];
   if (bundle && bundle.widgets.length > 0) {
     files.push(
-      new File([JSON.stringify(bundle, null, 2)], "voidlauncher-widgets.json", { type: "application/json" }),
+      new File([JSON.stringify(serializeBundle(bundle), null, 2)], "voidlauncher-widgets.json", {
+        type: "application/json",
+      }),
     );
   }
   return files;

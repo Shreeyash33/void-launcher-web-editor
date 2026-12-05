@@ -32,8 +32,10 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] Validation summary: bundle errors count toward the Issues badge, warnings stay in the Widgets tab
 - [x] Header export writes the layout, and the widget bundle when one is loaded
 - [x] Custom widget placement from the bundle palette
+- [x] Unknown-key preservation for root/page/edge/item/background/customization/widget data
+- [x] Export and transfer strip internal `__extra` bags; known keys always win over preserved ones
+- [x] Compile-and-run round-trip check: `npm run test:roundtrip`
 - [ ] Round-trip verification against the Android app (needs a device test)
-- [ ] Unknown-key preservation policy for future versions
 
 ## 4. Transfer method — **done (v1)**
 

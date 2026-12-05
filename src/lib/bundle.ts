@@ -13,6 +13,42 @@ const ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 const MAX_PAYLOAD_BYTES = 256 * 1024;
 const MAX_SPAN = { col: 10, row: 20 } as const;
 
+const BUNDLE_KEYS = new Set(["version", "widgets"]);
+const WIDGET_KEYS = new Set([
+  "id",
+  "name",
+  "runtime",
+  "colSpan",
+  "rowSpan",
+  "minColSpan",
+  "minRowSpan",
+  "allowResize",
+  "allowOverlap",
+  "html",
+  "css",
+  "js",
+]);
+
+function unknownKeys(
+  source: Record<string, unknown>,
+  known: Set<string>,
+): Record<string, unknown> | undefined {
+  const extra: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (key !== "__extra" && !known.has(key)) extra[key] = value;
+  }
+  return Object.keys(extra).length > 0 ? extra : undefined;
+}
+
+/** Rehydration keeps previously stored unknown keys and lets fresh imports win. */
+function combineExtras(
+  stored: unknown,
+  found: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  const merged = { ...(asObject(stored) ?? {}), ...(found ?? {}) };
+  return Object.keys(merged).length > 0 ? merged : undefined;
+}
+
 function encoder(): TextEncoder {
   return new TextEncoder();
 }
@@ -40,22 +76,43 @@ export function normalizeBundle(raw: unknown): WidgetBundle {
     ? root.widgets
         .map((entry) => asObject(entry))
         .filter((entry): entry is Record<string, unknown> => !!entry)
-        .map((entry): CustomWidgetDefinition => ({
-          id: asString(entry.id),
-          name: asString(entry.name),
-          runtime: asString(entry.runtime, "WEBVIEW"),
-          colSpan: asInt(entry.colSpan, 1),
-          rowSpan: asInt(entry.rowSpan, 1),
-          minColSpan: asInt(entry.minColSpan, 1),
-          minRowSpan: asInt(entry.minRowSpan, 1),
-          allowResize: entry.allowResize !== false,
-          allowOverlap: entry.allowOverlap !== false,
-          html: asString(entry.html),
-          css: asString(entry.css),
-          js: asString(entry.js),
-        }))
+        .map((entry): CustomWidgetDefinition => {
+          const extra = combineExtras(entry.__extra, unknownKeys(entry, WIDGET_KEYS));
+          return {
+            id: asString(entry.id),
+            name: asString(entry.name),
+            runtime: asString(entry.runtime, "WEBVIEW"),
+            colSpan: asInt(entry.colSpan, 1),
+            rowSpan: asInt(entry.rowSpan, 1),
+            minColSpan: asInt(entry.minColSpan, 1),
+            minRowSpan: asInt(entry.minRowSpan, 1),
+            allowResize: entry.allowResize !== false,
+            allowOverlap: entry.allowOverlap !== false,
+            html: asString(entry.html),
+            css: asString(entry.css),
+            js: asString(entry.js),
+            ...(extra ? { __extra: extra } : {}),
+          };
+        })
     : [];
-  return { version: 1, widgets };
+  const extra = combineExtras(root.__extra, unknownKeys(root, BUNDLE_KEYS));
+  return { version: 1, widgets, ...(extra ? { __extra: extra } : {}) };
+}
+
+/**
+ * Writes the bundle back to its on-disk shape, merging preserved unknown keys
+ * first so known keys always win. The internal `__extra` bags never ship.
+ */
+export function serializeBundle(bundle: WidgetBundle): Record<string, unknown> {
+  const { __extra, ...known } = bundle;
+  return {
+    ...(__extra ?? {}),
+    ...known,
+    widgets: bundle.widgets.map((widget) => {
+      const { __extra: widgetExtra, ...widgetKnown } = widget;
+      return { ...(widgetExtra ?? {}), ...widgetKnown };
+    }),
+  };
 }
 
 export function widgetPayloadBytes(widget: CustomWidgetDefinition): number {

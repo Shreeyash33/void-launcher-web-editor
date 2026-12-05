@@ -13,13 +13,14 @@ import {
   normalizeInventory,
   OPPOSITE,
   pageAt,
+  serializeLayout,
   type CustomPalette,
   type GridItem,
   type LayoutDocument,
   type Page,
   type SwipeDirection,
 } from "@/lib/model";
-import { normalizeBundle, validateBundle } from "@/lib/bundle";
+import { normalizeBundle, serializeBundle, validateBundle } from "@/lib/bundle";
 import { useBundleStore } from "@/lib/useBundleStore";
 import { useInventoryStore } from "@/lib/useInventoryStore";
 import { useLayoutStore } from "@/lib/useLayoutStore";
@@ -481,7 +482,7 @@ export function EditorShell() {
 
   const handleBundleExport = () => {
     if (!bundle) return;
-    downloadJson(bundle, "voidlauncher-widgets.json");
+    downloadJson(serializeBundle(bundle), "voidlauncher-widgets.json");
     flash("info", "Exported voidlauncher-widgets.json.");
   };
 
@@ -533,9 +534,9 @@ export function EditorShell() {
   };
 
   const handleExport = () => {
-    downloadJson(layout, "voidlauncher-backup.json");
+    downloadJson(serializeLayout(layout), "voidlauncher-backup.json");
     if (bundle && bundle.widgets.length > 0) {
-      window.setTimeout(() => downloadJson(bundle, "voidlauncher-widgets.json"), 300);
+      window.setTimeout(() => downloadJson(serializeBundle(bundle), "voidlauncher-widgets.json"), 300);
     }
     if (errorCount > 0) {
       flash(

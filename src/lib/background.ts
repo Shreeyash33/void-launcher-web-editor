@@ -1,4 +1,5 @@
 import type { Background, BackgroundScope } from "./model";
+import { unknownKeys } from "./unknown";
 
 export interface ArgbColor {
   a: number;
@@ -207,6 +208,18 @@ export function removeBackground(
   );
 }
 
+const BACKGROUND_KEYS = new Set([
+  "scope",
+  "pageCoordX",
+  "pageCoordY",
+  "kind",
+  "colorHex",
+  "gradientSpec",
+  "gradientAngle",
+  "imageToken",
+  "imageBase64",
+]);
+
 export function normalizeBackgrounds(raw: unknown): Background[] {
   if (!Array.isArray(raw)) return [];
   const result = new Map<string, Background>();
@@ -243,6 +256,9 @@ export function normalizeBackgrounds(raw: unknown): Background[] {
       if (tokenOk) background.imageToken = token;
       if (base64) background.imageBase64 = base64;
     }
+
+    const extra = unknownKeys(record, BACKGROUND_KEYS, record.__extra);
+    if (extra) background.__extra = extra;
 
     const key =
       scope === "GLOBAL" ? "GLOBAL" : `PAGE:${background.pageCoordX},${background.pageCoordY}`;

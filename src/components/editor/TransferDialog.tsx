@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { formatBytes } from "@/lib/bundle";
-import type { LayoutDocument, WidgetBundle } from "@/lib/model";
+import { formatBytes, serializeBundle } from "@/lib/bundle";
+import { serializeLayout, type LayoutDocument, type WidgetBundle } from "@/lib/model";
 import {
   buildShareFiles,
   buildTransferUrl,
@@ -246,7 +246,7 @@ export function TransferDialog({
               <button
                 type="button"
                 className="rounded-lg border border-[#3a3a3a] bg-[#141414] px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider text-[#a8a29a] transition hover:border-[#e6e2d8] hover:text-[#e6e2d8]"
-                onClick={() => void handleCopy(layout, "Layout JSON")}
+                onClick={() => void handleCopy(serializeLayout(layout), "Layout JSON")}
               >
                 Copy layout JSON
               </button>
@@ -254,7 +254,7 @@ export function TransferDialog({
                 <button
                   type="button"
                   className="rounded-lg border border-[#3a3a3a] bg-[#141414] px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider text-[#a8a29a] transition hover:border-[#e6e2d8] hover:text-[#e6e2d8]"
-                  onClick={() => void handleCopy(bundle, "Widget bundle JSON")}
+                  onClick={() => void handleCopy(serializeBundle(bundle), "Widget bundle JSON")}
                 >
                   Copy bundle JSON
                 </button>

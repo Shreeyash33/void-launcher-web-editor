@@ -1,4 +1,5 @@
 import { normalizeArgb, normalizeBackgrounds } from "./background";
+import { stripExtra, unknownKeys, withExtras } from "./unknown";
 
 export type PageType = "HOME" | "WIDGET" | "APP_DRAWER";
 export type GridItemType = "APP_SHORTCUT" | "WIDGET";
@@ -18,12 +19,16 @@ export interface Page {
   gridRows: number;
   isSecret: boolean;
   pageType: PageType;
+  /** Unknown keys from an imported page, re-emitted on export. Internal only. */
+  __extra?: Record<string, unknown>;
 }
 
 export interface Edge {
   fromPageId: number;
   swipeDirection: SwipeDirection;
   toPageId: number;
+  /** Unknown keys from an imported edge, re-emitted on export. Internal only. */
+  __extra?: Record<string, unknown>;
 }
 
 export interface GridItem {
@@ -38,6 +43,8 @@ export interface GridItem {
   allowOverlap?: boolean;
   widgetKind?: BuiltInWidgetKind;
   appListPackages?: string | null;
+  /** Unknown keys from an imported item, re-emitted on export. Internal only. */
+  __extra?: Record<string, unknown>;
 }
 
 export interface CustomPalette {
@@ -61,6 +68,8 @@ export interface Background {
   gradientAngle?: number;
   imageToken?: string | null;
   imageBase64?: string | null;
+  /** Unknown keys from an imported background, re-emitted on export. Internal only. */
+  __extra?: Record<string, unknown>;
 }
 
 export interface AppCustomization {
@@ -75,6 +84,8 @@ export interface AppCustomization {
   textColorHex?: string | null;
   textAlign?: string | null;
   textTransform?: string | null;
+  /** Unknown keys from an imported customization, re-emitted on export. Internal only. */
+  __extra?: Record<string, unknown>;
 }
 
 export interface LayoutDocument {
@@ -90,6 +101,8 @@ export interface LayoutDocument {
   edges: Edge[];
   items: GridItem[];
   customizations: AppCustomization[];
+  /** Unknown root keys from an imported layout, re-emitted on export. Internal only. */
+  __extra?: Record<string, unknown>;
 }
 
 export interface CustomWidgetDefinition {
@@ -105,11 +118,15 @@ export interface CustomWidgetDefinition {
   html: string;
   css?: string;
   js?: string;
+  /** Unknown keys from an imported bundle, re-emitted on export. Internal only. */
+  __extra?: Record<string, unknown>;
 }
 
 export interface WidgetBundle {
   version: 1;
   widgets: CustomWidgetDefinition[];
+  /** Unknown keys from an imported bundle, re-emitted on export. Internal only. */
+  __extra?: Record<string, unknown>;
 }
 
 export interface InventoryApp {
@@ -246,10 +263,103 @@ function asString(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;
 }
 
+const LAYOUT_ROOT_KEYS = new Set([
+  "version",
+  "homeCoordX",
+  "homeCoordY",
+  "theme",
+  "orientation",
+  "showCoordinateDetail",
+  "customPalette",
+  "backgrounds",
+  "pages",
+  "edges",
+  "items",
+  "customizations",
+]);
+
+const PAGE_KEYS = new Set([
+  "pageId",
+  "coordX",
+  "coordY",
+  "title",
+  "gridCols",
+  "gridRows",
+  "isSecret",
+  "pageType",
+]);
+
+const EDGE_KEYS = new Set(["fromPageId", "swipeDirection", "toPageId"]);
+
+const ITEM_KEYS = new Set([
+  "pageCoordX",
+  "pageCoordY",
+  "itemType",
+  "col",
+  "row",
+  "colSpan",
+  "rowSpan",
+  "referenceId",
+  "allowOverlap",
+  "widgetKind",
+  "appListPackages",
+]);
+
+const CUSTOMIZATION_KEYS = new Set([
+  "packageName",
+  "isFavorite",
+  "isHidden",
+  "customNickname",
+  "fontFamily",
+  "fontSizeSp",
+  "fontWeight",
+  "letterSpacingSp",
+  "textColorHex",
+  "textAlign",
+  "textTransform",
+]);
+
+function extrasOf(
+  source: Record<string, unknown>,
+  known: ReadonlySet<string>,
+): Record<string, unknown> | undefined {
+  return unknownKeys(source, known, source.__extra);
+}
+
+/**
+ * Writes the layout back to its on-disk shape. Unknown keys from an imported
+ * backup are merged first so the editor's known keys always win, and the
+ * internal `__extra` bags never ship. Object order is preserved for stable
+ * diffs on the Android side.
+ */
+export function serializeLayout(layout: LayoutDocument): Record<string, unknown> {
+  const {
+    __extra,
+    customPalette,
+    backgrounds,
+    pages,
+    edges,
+    items,
+    customizations,
+    ...known
+  } = layout;
+  return {
+    ...(__extra ?? {}),
+    ...known,
+    customPalette: customPalette ? stripExtra(customPalette) : null,
+    backgrounds: backgrounds.map(withExtras),
+    pages: pages.map(withExtras),
+    edges: edges.map(withExtras),
+    items: items.map(withExtras),
+    customizations: customizations.map(withExtras),
+  };
+}
+
 function normalizePage(raw: unknown): Page | null {
   const p = asObject(raw);
   if (!p) return null;
   const type = asString(p.pageType, "WIDGET");
+  const extra = extrasOf(p, PAGE_KEYS);
   return {
     pageId: asInt(p.pageId, 0),
     coordX: asInt(p.coordX, 0),
@@ -259,6 +369,7 @@ function normalizePage(raw: unknown): Page | null {
     gridRows: Math.max(1, asInt(p.gridRows, 20)),
     isSecret: p.isSecret === true,
     pageType: type === "HOME" || type === "APP_DRAWER" ? type : "WIDGET",
+    ...(extra ? { __extra: extra } : {}),
   };
 }
 
@@ -267,10 +378,12 @@ function normalizeEdge(raw: unknown): Edge | null {
   if (!e) return null;
   const dir = asString(e.swipeDirection, "UP");
   if (dir !== "UP" && dir !== "DOWN" && dir !== "LEFT" && dir !== "RIGHT") return null;
+  const extra = extrasOf(e, EDGE_KEYS);
   return {
     fromPageId: asInt(e.fromPageId, 0),
     swipeDirection: dir,
     toPageId: asInt(e.toPageId, 0),
+    ...(extra ? { __extra: extra } : {}),
   };
 }
 
@@ -279,6 +392,7 @@ function normalizeItem(raw: unknown): GridItem | null {
   if (!i) return null;
   const itemType = asString(i.itemType, "WIDGET") === "APP_SHORTCUT" ? "APP_SHORTCUT" : "WIDGET";
   const kind = asString(i.widgetKind, "");
+  const extra = extrasOf(i, ITEM_KEYS);
   return {
     pageCoordX: asInt(i.pageCoordX, 0),
     pageCoordY: asInt(i.pageCoordY, 0),
@@ -291,6 +405,7 @@ function normalizeItem(raw: unknown): GridItem | null {
     allowOverlap: i.allowOverlap === true,
     ...(kind === "APP_LIST" || kind === "CLOCK" || kind === "PAGE_INFO" ? { widgetKind: kind } : {}),
     ...(typeof i.appListPackages === "string" ? { appListPackages: i.appListPackages } : {}),
+    ...(extra ? { __extra: extra } : {}),
   };
 }
 
@@ -317,6 +432,7 @@ function normalizeCustomizations(raw: unknown): AppCustomization[] {
     const textTransform = asString(c.textTransform);
     const nickname = asString(c.customNickname).trim();
     const textColor = asString(c.textColorHex).trim();
+    const extra = extrasOf(c, CUSTOMIZATION_KEYS);
     result.set(packageName, {
       packageName,
       isFavorite: c.isFavorite === true,
@@ -329,6 +445,7 @@ function normalizeCustomizations(raw: unknown): AppCustomization[] {
       textColorHex: textColor ? normalizeArgb(textColor) ?? textColor : null,
       textAlign: TEXT_ALIGNS.includes(textAlign) ? textAlign : null,
       textTransform: TEXT_TRANSFORMS.includes(textTransform) ? textTransform : null,
+      ...(extra ? { __extra: extra } : {}),
     });
   }
   return [...result.values()];
@@ -347,6 +464,7 @@ export function normalizeLayout(raw: unknown): LayoutDocument {
   const items = Array.isArray(r.items) ? r.items.map(normalizeItem).filter((i): i is GridItem => !!i) : [];
   const theme = asString(r.theme, "SYSTEM");
   const orientation = asString(r.orientation, "PORTRAIT");
+  const extra = extrasOf(r, LAYOUT_ROOT_KEYS);
 
   return {
     version: 1,
@@ -355,12 +473,13 @@ export function normalizeLayout(raw: unknown): LayoutDocument {
     theme: THEMES.includes(theme as ThemeMode) ? (theme as ThemeMode) : "SYSTEM",
     orientation: ORIENTATIONS.includes(orientation as OrientationMode) ? (orientation as OrientationMode) : "PORTRAIT",
     showCoordinateDetail: r.showCoordinateDetail !== false,
-    customPalette: asObject(r.customPalette) as CustomPalette | null,
+    customPalette: asObject(r.customPalette) as unknown as CustomPalette | null,
     backgrounds: normalizeBackgrounds(r.backgrounds),
     pages,
     edges,
     items,
     customizations: normalizeCustomizations(r.customizations),
+    ...(extra ? { __extra: extra } : {}),
   };
 }
 
