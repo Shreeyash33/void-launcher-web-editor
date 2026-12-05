@@ -22,6 +22,17 @@ function nextWidgetId(widgets: CustomWidgetDefinition[]): string {
   return `widget-${index}`;
 }
 
+function copyWidgetId(widgets: CustomWidgetDefinition[], sourceId: string): string {
+  const base = sourceId.slice(0, 48);
+  let candidate = `${base}-copy`;
+  let index = 2;
+  while (widgets.some((widget) => widget.id === candidate)) {
+    candidate = `${base}-copy-${index}`;
+    index += 1;
+  }
+  return candidate;
+}
+
 function newWidget(widgets: CustomWidgetDefinition[]): CustomWidgetDefinition {
   return {
     id: nextWidgetId(widgets),
@@ -71,6 +82,26 @@ export function WidgetsPanel({
     onChange({ ...bundle, widgets: bundle.widgets.map((widget) => (widget.id === oldId ? { ...widget, id: nextId } : widget)) });
     onRename(oldId, nextId);
     setEditingId(nextId);
+  };
+
+  const duplicateWidget = (id: string) => {
+    if (!bundle) return;
+    const source = bundle.widgets.find((widget) => widget.id === id);
+    if (!source) return;
+    const copy = { ...source, id: copyWidgetId(bundle.widgets, id), name: `${source.name} copy` };
+    onChange({ ...bundle, widgets: [...bundle.widgets, copy] });
+    setEditingId(copy.id);
+  };
+
+  const moveWidget = (id: string, delta: number) => {
+    if (!bundle) return;
+    const index = bundle.widgets.findIndex((widget) => widget.id === id);
+    const target = index + delta;
+    if (index < 0 || target < 0 || target >= bundle.widgets.length) return;
+    const next = [...bundle.widgets];
+    const [widget] = next.splice(index, 1);
+    next.splice(target, 0, widget);
+    onChange({ ...bundle, widgets: next });
   };
 
   const deleteWidget = (id: string) => {
@@ -181,11 +212,11 @@ export function WidgetsPanel({
         </div>
       ) : (
         <ul className="divide-y divide-[#1a1a1a]">
-          {widgets.map((widget) => (
-            <li key={widget.id}>
+          {widgets.map((widget, index) => (
+            <li key={widget.id} className="flex items-stretch">
               <button
                 type="button"
-                className="flex w-full items-center gap-2 px-4 py-2.5 text-left transition hover:bg-[#151515]"
+                className="flex min-w-0 flex-1 items-center gap-2 px-4 py-2.5 text-left transition hover:bg-[#151515]"
                 onClick={() => setEditingId(widget.id)}
               >
                 <span className="min-w-0 flex-1">
@@ -198,6 +229,26 @@ export function WidgetsPanel({
                   {widget.runtime}
                 </span>
               </button>
+              <div className="flex shrink-0 flex-col justify-center gap-0.5 border-l border-[#1a1a1a] px-1">
+                <button
+                  type="button"
+                  aria-label={`Move ${widget.name || widget.id} up`}
+                  disabled={index === 0}
+                  className="rounded px-1 font-mono text-[10px] leading-4 text-[#6b6157] transition hover:bg-[#202020] hover:text-[#e6e2d8] disabled:cursor-not-allowed disabled:opacity-30"
+                  onClick={() => moveWidget(widget.id, -1)}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Move ${widget.name || widget.id} down`}
+                  disabled={index === widgets.length - 1}
+                  className="rounded px-1 font-mono text-[10px] leading-4 text-[#6b6157] transition hover:bg-[#202020] hover:text-[#e6e2d8] disabled:cursor-not-allowed disabled:opacity-30"
+                  onClick={() => moveWidget(widget.id, 1)}
+                >
+                  ↓
+                </button>
+              </div>
             </li>
           ))}
         </ul>
@@ -214,6 +265,7 @@ export function WidgetsPanel({
           issues={issues}
           onChange={(patch) => updateWidget(editing.id, patch)}
           onRename={(nextId) => renameWidget(editing.id, nextId)}
+          onDuplicate={() => duplicateWidget(editing.id)}
           onDelete={() => deleteWidget(editing.id)}
           onClose={() => setEditingId(null)}
         />

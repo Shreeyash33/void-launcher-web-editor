@@ -78,7 +78,7 @@ Status order is the agreed build priority. Data shapes for every module already 
 ## 7. Custom widget authoring — **done (v1)**
 
 - [x] Bundle editor for HTML/CSS/JS widgets with the Android bundle limits
-- [x] Create, edit and delete widgets from the Widgets tab (delete asks for confirmation)
+- [x] Create, edit, duplicate, reorder and delete widgets from the Widgets tab (delete asks for confirmation)
 - [x] Live sandboxed preview with a CSP that blocks network access, debounced by 300 ms
 - [x] ID rename validates the pattern and rewrites matching `custom:<id>` layout references
 - [x] Per-widget validation: blank HTML, external resources, duplicate IDs and the 256 KB payload cap

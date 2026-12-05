@@ -18,6 +18,7 @@ interface WidgetEditorDialogProps {
   issues: BundleIssue[];
   onChange: (patch: Partial<CustomWidgetDefinition>) => void;
   onRename: (id: string) => void;
+  onDuplicate: () => void;
   onDelete: () => void;
   onClose: () => void;
 }
@@ -88,6 +89,7 @@ export function WidgetEditorDialog({
   issues,
   onChange,
   onRename,
+  onDuplicate,
   onDelete,
   onClose,
 }: WidgetEditorDialogProps) {
@@ -306,21 +308,30 @@ export function WidgetEditorDialog({
               </ul>
             )}
 
-            <button
-              type="button"
-              className={`w-full rounded-lg border px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-wider transition ${
-                confirmDelete
-                  ? "border-[#ef4444] bg-[#ef4444]/15 text-[#ef4444]"
-                  : "border-[#2f2f2f] bg-[#0b0b0b] text-[#a8a29a] hover:border-[#ef4444] hover:text-[#ef4444]"
-              }`}
-              onClick={() => {
-                if (confirmDelete) onDelete();
-                else setConfirmDelete(true);
-              }}
-              onBlur={() => setConfirmDelete(false)}
-            >
-              {confirmDelete ? "Confirm delete" : "Delete widget"}
-            </button>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                className="rounded-lg border border-[#2f2f2f] bg-[#0b0b0b] px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-wider text-[#a8a29a] transition hover:border-[#e6e2d8] hover:text-[#e6e2d8]"
+                onClick={onDuplicate}
+              >
+                Duplicate
+              </button>
+              <button
+                type="button"
+                className={`rounded-lg border px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-wider transition ${
+                  confirmDelete
+                    ? "border-[#ef4444] bg-[#ef4444]/15 text-[#ef4444]"
+                    : "border-[#2f2f2f] bg-[#0b0b0b] text-[#a8a29a] hover:border-[#ef4444] hover:text-[#ef4444]"
+                }`}
+                onClick={() => {
+                  if (confirmDelete) onDelete();
+                  else setConfirmDelete(true);
+                }}
+                onBlur={() => setConfirmDelete(false)}
+              >
+                {confirmDelete ? "Confirm delete" : "Delete widget"}
+              </button>
+            </div>
           </div>
 
           <div className="flex min-h-0 flex-col">
