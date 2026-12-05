@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import type {
   BuiltInWidgetKind,
   CustomWidgetDefinition,
@@ -61,6 +68,24 @@ function itemTitle(item: GridItem): string {
   return item.referenceId;
 }
 
+function shortcutVisual(packageName: string, label?: string): { initial: string; style: CSSProperties } {
+  let hash = 0;
+  for (let index = 0; index < packageName.length; index += 1) {
+    hash = (hash * 31 + packageName.charCodeAt(index)) >>> 0;
+  }
+  const hue = hash % 360;
+  const source = (label ?? "").trim() || packageName.split(".").pop() || "?";
+  const match = source.match(/[A-Za-z0-9]/);
+  return {
+    initial: (match?.[0] ?? "?").toUpperCase(),
+    style: {
+      backgroundColor: `hsl(${hue} 32% 22%)`,
+      borderColor: `hsl(${hue} 32% 40%)`,
+      color: `hsl(${hue} 64% 82%)`,
+    },
+  };
+}
+
 export function GridView({
   layout,
   page,
@@ -80,6 +105,12 @@ export function GridView({
   const [preview, setPreview] = useState<{ index: number; col: number; row: number; colSpan: number; rowSpan: number } | null>(null);
   const [query, setQuery] = useState("");
   const [paletteOpen, setPaletteOpen] = useState(false);
+
+  const appLabels = useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const app of inventory?.apps ?? []) labels.set(app.packageName, app.label);
+    return labels;
+  }, [inventory]);
 
   const pageItems = useMemo(() => {
     if (!page) return [] as { item: GridItem; index: number }[];
@@ -371,15 +402,20 @@ export function GridView({
             </p>
           ) : (
             <ul className="min-h-0 flex-1 divide-y divide-[#141414] overflow-y-auto">
-              {apps.map((app) => (
+              {apps.map((app) => {
+                const visual = shortcutVisual(app.packageName, app.label);
+                return (
                 <li key={app.packageName}>
                   <button
                     type="button"
                     className="flex w-full items-center gap-2 px-3 py-1.5 text-left transition hover:bg-[#161616]"
                     onClick={() => addApp(app.packageName)}
                   >
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-[#3a3a3a] bg-[#1a1a1a] text-[10px] text-[#e6e2d8]">
-                      {(app.label || app.packageName).slice(0, 1).toUpperCase()}
+                    <span
+                      className="grid h-6 w-6 shrink-0 place-items-center rounded-md border text-[10px] font-semibold"
+                      style={visual.style}
+                    >
+                      {visual.initial}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[11px] text-[#ededed]">{app.label}</span>
@@ -387,7 +423,8 @@ export function GridView({
                     </span>
                   </button>
                 </li>
-              ))}
+                );
+              })}
               {apps.length === 0 && (
                 <li className="px-3 py-2 text-[10px] text-[#6b6157]">No apps match that search.</li>
               )}
@@ -525,6 +562,10 @@ export function GridView({
               const rowSpan = active?.rowSpan ?? item.rowSpan;
               const isSelected = selectedIndex === index;
               const kind = item.widgetKind ?? (item.referenceId.startsWith("builtin:") ? item.referenceId.slice(8) : null);
+              const shortcut =
+                item.itemType === "APP_SHORTCUT"
+                  ? shortcutVisual(item.referenceId, appLabels.get(item.referenceId))
+                  : null;
               return (
                 <div
                   key={index}
@@ -555,9 +596,12 @@ export function GridView({
                       <span className="truncate text-[9px] font-medium leading-tight text-[#ededed]">
                         {item.itemType === "APP_SHORTCUT" ? "App" : (kind ?? itemTitle(item))}
                       </span>
-                      {item.itemType === "APP_SHORTCUT" && (
-                        <span className="grid h-4 w-4 shrink-0 place-items-center rounded border border-[#3a3a3a] bg-[#0b0b0b] text-[8px] text-[#e6e2d8]">
-                          {(itemTitle(item).split(".").pop() ?? "?").slice(0, 1).toUpperCase()}
+                      {shortcut && (
+                        <span
+                          className="grid h-4 w-4 shrink-0 place-items-center rounded border text-[8px] font-semibold"
+                          style={shortcut.style}
+                        >
+                          {shortcut.initial}
                         </span>
                       )}
                       {item.referenceId.startsWith("custom:") &&

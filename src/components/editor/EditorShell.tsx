@@ -57,6 +57,9 @@ export function EditorShell() {
   const fileRef = useRef<HTMLInputElement>(null);
   const inventoryRef = useRef<HTMLInputElement>(null);
   const bundleRef = useRef<HTMLInputElement>(null);
+  const panelTriggerRef = useRef<HTMLButtonElement>(null);
+  const panelCloseRef = useRef<HTMLButtonElement>(null);
+  const panelWasOpen = useRef(false);
 
   const issues = useMemo(() => validateLayout(layout), [layout]);
   const bundleIssues = useMemo(() => (bundle ? validateBundle(bundle) : []), [bundle]);
@@ -457,7 +460,24 @@ export function EditorShell() {
       if (event.key === "Escape") setPanelOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    const timer = window.setTimeout(() => {
+      if (window.matchMedia("(max-width: 767px)").matches) panelCloseRef.current?.focus();
+    }, 60);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [panelOpen]);
+
+  useEffect(() => {
+    if (panelOpen) {
+      panelWasOpen.current = true;
+      return;
+    }
+    if (panelWasOpen.current) {
+      panelWasOpen.current = false;
+      if (window.matchMedia("(max-width: 767px)").matches) panelTriggerRef.current?.focus();
+    }
   }, [panelOpen]);
 
   const handleInventoryFile = async (file: File) => {
@@ -629,6 +649,7 @@ export function EditorShell() {
 
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           <button
+            ref={panelTriggerRef}
             type="button"
             aria-label="Open inspector panel"
             aria-expanded={panelOpen}
@@ -845,7 +866,9 @@ export function EditorShell() {
           <div className="flex shrink-0 items-center justify-between border-b border-[#1e1e1e] px-3 py-2 md:hidden">
             <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#6b6157]">Inspector</span>
             <button
+              ref={panelCloseRef}
               type="button"
+              aria-label="Close inspector panel"
               className="rounded-lg border border-[#3a3a3a] bg-[#141414] px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-[#a8a29a] transition hover:border-[#e6e2d8] hover:text-[#e6e2d8]"
               onClick={() => setPanelOpen(false)}
             >

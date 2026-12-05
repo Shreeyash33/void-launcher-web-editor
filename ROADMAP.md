@@ -84,4 +84,4 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] Per-widget validation: blank HTML, external resources, duplicate IDs and the 256 KB payload cap
 - [x] Live payload meter with HTML/CSS/JS byte counts
 - [x] Import, export and clear the bundle; authored widgets persist in IndexedDB
-- [ ] Placeholder app icons; optional icon sidecar later
+- [x] Deterministic coloured placeholder app icons (initial from the inventory label); optional icon sidecar later
