@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { formatBytes, widgetPayloadBytes, type BundleIssue } from "@/lib/bundle";
 import type { CustomWidgetDefinition, WidgetBundle } from "@/lib/model";
+import { WIDGET_TEMPLATES, widgetFromTemplate } from "@/lib/widgetTemplates";
 import { WidgetEditorDialog } from "./WidgetEditorDialog";
 
 interface WidgetsPanelProps {
@@ -62,6 +63,7 @@ export function WidgetsPanel({
 }: WidgetsPanelProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const errors = issues.filter((issue) => issue.severity === "error");
   const warnings = issues.filter((issue) => issue.severity === "warning");
   const widgets = bundle?.widgets ?? [];
@@ -71,6 +73,15 @@ export function WidgetsPanel({
     const widget = id ? { ...newWidget(widgets), id } : newWidget(widgets);
     onChange({ version: 1, widgets: [...widgets, widget] });
     setEditingId(widget.id);
+  };
+
+  const createFromTemplate = (templateKey: string) => {
+    const template = WIDGET_TEMPLATES.find((entry) => entry.key === templateKey);
+    if (!template) return;
+    const widget = widgetFromTemplate(template, widgets.map((entry) => entry.id));
+    onChange({ version: 1, widgets: [...widgets, widget] });
+    setEditingId(widget.id);
+    setTemplatesOpen(false);
   };
 
   const updateWidget = (id: string, patch: Partial<CustomWidgetDefinition>) => {
@@ -164,7 +175,7 @@ export function WidgetsPanel({
         </button>
       </div>
 
-      <div className="border-b border-[#1e1e1e] px-4 py-3">
+      <div className="space-y-2 border-b border-[#1e1e1e] px-4 py-3">
         <button
           type="button"
           className="w-full rounded-lg border border-[#e6e2d8] bg-[#e6e2d8]/10 px-2 py-2 font-mono text-[9px] uppercase tracking-wider text-[#ededed] transition hover:bg-[#e6e2d8] hover:text-[#080808]"
@@ -172,6 +183,38 @@ export function WidgetsPanel({
         >
           + New widget
         </button>
+        <button
+          type="button"
+          aria-expanded={templatesOpen}
+          className="flex w-full items-center justify-between rounded-lg border border-[#3a3a3a] bg-[#141414] px-2 py-2 font-mono text-[9px] uppercase tracking-wider text-[#a8a29a] transition hover:border-[#e6e2d8] hover:text-[#e6e2d8]"
+          onClick={() => setTemplatesOpen((open) => !open)}
+        >
+          <span>Starter templates</span>
+          <span aria-hidden className="text-[10px] leading-none">{templatesOpen ? "−" : "+"}</span>
+        </button>
+        {templatesOpen && (
+          <div className="space-y-1.5">
+            <p className="text-[10px] leading-relaxed text-[#6b6157]">
+              Self-contained widgets you can edit immediately. No network, storage or bridge access.
+            </p>
+            {WIDGET_TEMPLATES.map((template) => (
+              <button
+                key={template.key}
+                type="button"
+                className="flex w-full items-start justify-between gap-2 rounded-lg border border-[#2f2f2f] bg-[#121212] px-2.5 py-2 text-left transition hover:border-[#e6e2d8]"
+                onClick={() => createFromTemplate(template.key)}
+              >
+                <span className="min-w-0">
+                  <span className="block text-[11px] text-[#ededed]">{template.name}</span>
+                  <span className="mt-0.5 block text-[9px] leading-snug text-[#6b6157]">{template.description}</span>
+                </span>
+                <span className="shrink-0 font-mono text-[9px] text-[#6b6157]">
+                  {template.colSpan}×{template.rowSpan}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {missingRefs.length > 0 && (
@@ -220,8 +263,8 @@ export function WidgetsPanel({
       {widgets.length === 0 ? (
         <div className="px-4 py-4 text-[11px] leading-relaxed text-[#a8a29a]">
           {bundle
-            ? "This bundle is valid but empty. Use New widget to author one, or import voidlauncher-widgets.json from the phone."
-            : "Import voidlauncher-widgets.json exported from the phone, or start a bundle with New widget. A layout-only import works without it."}
+            ? "This bundle is valid but empty. Start from a template, use New widget to author one, or import voidlauncher-widgets.json from the phone."
+            : "Import voidlauncher-widgets.json exported from the phone, start from a starter template, or use New widget. A layout-only import works without it."}
         </div>
       ) : (
         <ul className="divide-y divide-[#1a1a1a]">

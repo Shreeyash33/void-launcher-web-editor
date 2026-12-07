@@ -5,7 +5,8 @@
  * Run: npm run test:roundtrip
  */
 import { decompressFromEncodedURIComponent } from "lz-string";
-import { normalizeBundle, serializeBundle } from "../src/lib/bundle";
+import { normalizeBundle, serializeBundle, validateBundle } from "../src/lib/bundle";
+import { findFreeSlot, placementConflict } from "../src/lib/grid";
 import {
   createCanonicalLayout,
   DEFAULT_PALETTE,
@@ -15,6 +16,7 @@ import {
 } from "../src/lib/model";
 import { decodeTransfer, encodeTransfer } from "../src/lib/transfer";
 import { validateLayout } from "../src/lib/validate";
+import { WIDGET_TEMPLATES, widgetFromTemplate } from "../src/lib/widgetTemplates";
 
 function check(condition: unknown, name: string): void {
   if (!condition) throw new Error(`FAIL ${name}`);
@@ -222,6 +224,120 @@ const pastRowLayout = normalizeLayout({ ...serializeLayout(canonical), items: [{
 check(
   validateLayout(pastRowLayout).some((issue) => issue.code === "ITEM EXCEEDS GRID ROWS"),
   "item past the last row is rejected",
+);
+
+// Starter widgets must be valid, self-contained bundle definitions.
+for (const template of WIDGET_TEMPLATES) {
+  const widget = widgetFromTemplate(template, []);
+  const issues = validateBundle({ version: 1, widgets: [widget] });
+  check(
+    issues.filter((issue) => issue.severity === "error").length === 0,
+    `template ${template.key} is a valid widget`,
+  );
+}
+const duplicateTemplateIds = WIDGET_TEMPLATES.map((template) => widgetFromTemplate(template, []).id);
+check(new Set(duplicateTemplateIds).size === duplicateTemplateIds.length, "starter template ids are unique");
+const copiedTemplate = widgetFromTemplate(WIDGET_TEMPLATES[0], duplicateTemplateIds);
+check(copiedTemplate.id !== duplicateTemplateIds[0], "template ids avoid existing ids");
+
+// Placement helper: the last 1x1 cell must be findable on a 10x20 page.
+const page = canonical.pages[0];
+const lastCell = { col: 10, row: 20, colSpan: 1, rowSpan: 1 };
+const emptyPageSlot = findFreeSlot([], page, { ...lastCell, itemType: "APP_SHORTCUT", allowOverlap: false }, {
+  col: 10,
+  row: 20,
+});
+check(emptyPageSlot?.col === 10 && emptyPageSlot.row === 20, "findFreeSlot accepts the last cell");
+
+const fullExceptLast = [];
+for (let row = 1; row <= page.gridRows; row += 1) {
+  for (let col = 1; col <= page.gridCols; col += 1) {
+    if (col === 10 && row === 20) continue;
+    fullExceptLast.push({
+      pageCoordX: page.coordX,
+      pageCoordY: page.coordY,
+      itemType: "WIDGET" as const,
+      col,
+      row,
+      colSpan: 1,
+      rowSpan: 1,
+      referenceId: "builtin:PAGE_INFO",
+      allowOverlap: false,
+    });
+  }
+}
+const lastFree = findFreeSlot(fullExceptLast, page, {
+  ...lastCell,
+  itemType: "WIDGET",
+  allowOverlap: false,
+});
+check(lastFree?.col === 10 && lastFree.row === 20, "findFreeSlot reaches the last free cell");
+check(
+  findFreeSlot(
+    [...fullExceptLast, { ...lastCell, pageCoordX: 0, pageCoordY: 0, itemType: "WIDGET" as const, referenceId: "builtin:PAGE_INFO", allowOverlap: false }],
+    page,
+    { ...lastCell, itemType: "WIDGET", allowOverlap: false },
+  ) === null,
+  "findFreeSlot reports a full page",
+);
+const preferredTooWide = findFreeSlot(
+  [],
+  page,
+  { colSpan: 2, rowSpan: 1, itemType: "WIDGET", allowOverlap: false },
+  { col: 10, row: 20 },
+);
+check(
+  preferredTooWide?.col === 1 && preferredTooWide.row === 1,
+  "findFreeSlot ignores a preferred cell that overflows",
+);
+check(
+  findFreeSlot([], page, { colSpan: 11, rowSpan: 1, itemType: "WIDGET", allowOverlap: false }) === null,
+  "findFreeSlot rejects a span wider than the page",
+);
+
+// Overlap rules mirror Android: shortcuts never overlap, widgets only with allowOverlap.
+const occupied = {
+  pageCoordX: page.coordX,
+  pageCoordY: page.coordY,
+  itemType: "WIDGET" as const,
+  col: 1,
+  row: 1,
+  colSpan: 2,
+  rowSpan: 2,
+  referenceId: "builtin:CLOCK",
+  allowOverlap: false,
+};
+check(
+  placementConflict([occupied], page.coordX, page.coordY, {
+    ...lastCell,
+    col: 1,
+    row: 1,
+    itemType: "APP_SHORTCUT",
+    allowOverlap: true,
+  }) !== null,
+  "shortcuts cannot overlap widgets",
+);
+check(
+  placementConflict([occupied], page.coordX, page.coordY, {
+    col: 1,
+    row: 1,
+    colSpan: 2,
+    rowSpan: 2,
+    itemType: "WIDGET",
+    allowOverlap: false,
+  }) !== null,
+  "widgets without overlap are blocked",
+);
+check(
+  placementConflict([occupied], page.coordX, page.coordY, {
+    col: 1,
+    row: 1,
+    colSpan: 2,
+    rowSpan: 2,
+    itemType: "WIDGET",
+    allowOverlap: true,
+  }) === null,
+  "widgets with allowOverlap can overlap",
 );
 
 console.log("\nAll round-trip checks passed.");

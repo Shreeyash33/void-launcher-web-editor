@@ -21,6 +21,7 @@ import {
   type SwipeDirection,
 } from "@/lib/model";
 import { createEmptyBundle, normalizeBundle, serializeBundle, validateBundle } from "@/lib/bundle";
+import { findFreeSlot, placementConflict } from "@/lib/grid";
 import { useBundleStore } from "@/lib/useBundleStore";
 import { useInventoryStore } from "@/lib/useInventoryStore";
 import { useLayoutStore } from "@/lib/useLayoutStore";
@@ -37,6 +38,7 @@ import { clearTransferHash, readTransferFromLocation } from "@/lib/transfer";
 
 type Notice = { kind: "error" | "info"; text: string };
 type Tab = "inspect" | "layout" | "widgets" | "apps" | "issues";
+type CopiedItem = Omit<GridItem, "pageCoordX" | "pageCoordY">;
 
 function pageLabel(page: Page): string {
   return page.title || `Page ${page.coordX},${page.coordY}`;
@@ -49,6 +51,7 @@ export function EditorShell() {
   const { bundle, setBundle, hydrated: bundleHydrated } = useBundleStore();
   const [selectedPageId, setSelectedPageId] = useState<number | null>(null);
   const [selectedItemIndex, setSelectedItemIndex] = useState<number | null>(null);
+  const [copiedItem, setCopiedItem] = useState<CopiedItem | null>(null);
   const [view, setView] = useState<"map" | "grid">("map");
   const [tab, setTab] = useState<Tab>("inspect");
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -93,6 +96,12 @@ export function EditorShell() {
     () => layout.pages.find((page) => page.pageId === selectedPageId) ?? null,
     [layout.pages, selectedPageId],
   );
+
+  const copiedLabel = copiedItem
+    ? copiedItem.itemType === "APP_SHORTCUT"
+      ? copiedItem.referenceId
+      : copiedItem.referenceId.replace(/^(builtin|custom):/, "")
+    : null;
 
   useEffect(() => {
     if (!notice) return;
@@ -369,6 +378,46 @@ export function EditorShell() {
     setSelectedItemIndex(null);
   };
 
+  const copyItem = (index: number) => {
+    const item = layout.items[index];
+    if (!item) return;
+    const { pageCoordX: _x, pageCoordY: _y, ...rest } = item;
+    setCopiedItem({ ...rest });
+    flash("info", `Copied ${item.itemType === "APP_SHORTCUT" ? item.referenceId : item.referenceId.replace(/^(builtin|custom):/, "")}.`);
+  };
+
+  const pasteItem = () => {
+    if (!copiedItem) {
+      flash("info", "Nothing copied yet. Select an item and press Ctrl+C.");
+      return;
+    }
+    if (!selectedPage) {
+      flash("error", "Select a page before pasting.");
+      return;
+    }
+    const slot = findFreeSlot(layout.items, selectedPage, {
+      colSpan: copiedItem.colSpan,
+      rowSpan: copiedItem.rowSpan,
+      itemType: copiedItem.itemType,
+      allowOverlap: false,
+    });
+    if (!slot) {
+      flash("error", `No free ${copiedItem.colSpan}×${copiedItem.rowSpan} space on ${pageLabel(selectedPage)}.`);
+      return;
+    }
+    const next = cloneLayout(layout);
+    next.items.push({
+      ...copiedItem,
+      pageCoordX: selectedPage.coordX,
+      pageCoordY: selectedPage.coordY,
+      col: slot.col,
+      row: slot.row,
+    });
+    setLayout(next);
+    setSelectedItemIndex(next.items.length - 1);
+    flash("info", `Pasted on ${pageLabel(selectedPage)} at ${slot.col},${slot.row}.`);
+  };
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -385,6 +434,18 @@ export function EditorShell() {
         event.preventDefault();
         if (event.shiftKey) redo();
         else undo();
+        return;
+      }
+
+      if (view === "grid" && mod && event.key.toLowerCase() === "c" && selectedItemIndex !== null) {
+        event.preventDefault();
+        copyItem(selectedItemIndex);
+        return;
+      }
+
+      if (view === "grid" && mod && event.key.toLowerCase() === "v") {
+        event.preventDefault();
+        pasteItem();
         return;
       }
 
@@ -421,21 +482,29 @@ export function EditorShell() {
       const row = Math.min(Math.max(1, item.row + delta[1]), selectedPage.gridRows - item.rowSpan + 1);
       if (col === item.col && row === item.row) return;
 
-      if (item.itemType === "APP_SHORTCUT") {
-        const conflict = layout.items.some((other, index) => {
-          if (index === selectedItemIndex) return false;
-          if (other.pageCoordX !== item.pageCoordX || other.pageCoordY !== item.pageCoordY) return false;
-          return (
-            col < other.col + other.colSpan &&
-            col + item.colSpan > other.col &&
-            row < other.row + other.rowSpan &&
-            row + item.rowSpan > other.row
-          );
+      const conflict = placementConflict(
+        layout.items,
+        item.pageCoordX,
+        item.pageCoordY,
+        {
+          col,
+          row,
+          colSpan: item.colSpan,
+          rowSpan: item.rowSpan,
+          itemType: item.itemType,
+          allowOverlap: item.allowOverlap === true,
+        },
+        selectedItemIndex,
+      );
+      if (conflict) {
+        setNotice({
+          kind: "error",
+          text:
+            item.itemType === "APP_SHORTCUT" || conflict.itemType === "APP_SHORTCUT"
+              ? "Shortcuts cannot overlap other items."
+              : "This widget cannot overlap another item. Turn on overlap in the widget definition first.",
         });
-        if (conflict) {
-          setNotice({ kind: "error", text: "Shortcuts cannot overlap other items." });
-          return;
-        }
+        return;
       }
 
       updateItem(selectedItemIndex, { col, row });
@@ -452,6 +521,8 @@ export function EditorShell() {
     redo,
     deleteItem,
     updateItem,
+    copyItem,
+    pasteItem,
   ]);
 
   useEffect(() => {
@@ -850,6 +921,9 @@ export function EditorShell() {
               onAdd={addItem}
               onUpdate={updateItem}
               onDelete={deleteItem}
+              onCopy={copyItem}
+              onPaste={pasteItem}
+              copiedLabel={copiedLabel}
               onNotice={flash}
             />
           )}

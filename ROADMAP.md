@@ -25,6 +25,8 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] Grid editing uses the full 1-based range (`col + colSpan - 1 <= gridCols`), so column 10 and row 20 are reachable
 - [ ] Android `BackupValidator` needs the same `- 1` bound before last-column/row exports can import (see the known-bug note in `WEB_EDITOR_HANDOFF.md`)
 - [x] Custom widget placement (`custom:<id>`) from the imported bundle
+- [x] Exact cell placement: numeric column, row, width and height fields with bounds and overlap checks
+- [x] Copy an item and paste it on another page into the first free slot (Ctrl/Cmd+C, Ctrl/Cmd+V)
 - [x] Missing-widget warning with a one-click Create action, plus a MISSING badge on orphaned grid items
 - [x] `APP_LIST` membership editor (inventory chips plus a raw package list; empty means "add apps on the phone")
 
@@ -91,5 +93,6 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] ID rename validates the pattern and rewrites matching `custom:<id>` layout references
 - [x] Per-widget validation: blank HTML, external resources, duplicate IDs and the 256 KB payload cap
 - [x] Live payload meter with HTML/CSS/JS byte counts
+- [x] Six starter templates (clock, week strip, quote, progress ring, checklist, stat card) with unique IDs
 - [x] Import, export and clear the bundle; authored widgets persist in IndexedDB
 - [x] Deterministic coloured placeholder app icons (initial from the inventory label); optional icon sidecar later

@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { findFreeSlot, placementConflict } from "@/lib/grid";
 import { normalizeAppListPackages } from "@/lib/model";
 import type {
   BuiltInWidgetKind,
@@ -30,6 +31,9 @@ interface GridViewProps {
   onAdd: (draft: Omit<GridItem, "pageCoordX" | "pageCoordY">) => void;
   onUpdate: (index: number, patch: Partial<GridItem>) => void;
   onDelete: (index: number) => void;
+  onCopy: (index: number) => void;
+  onPaste: () => void;
+  copiedLabel: string | null;
   onNotice: (kind: "error" | "info", text: string) => void;
 }
 
@@ -51,15 +55,6 @@ interface DragState {
   rowSpan: number;
   next: { col: number; row: number; colSpan: number; rowSpan: number };
   moved: boolean;
-}
-
-function overlaps(a: { col: number; row: number; colSpan: number; rowSpan: number }, b: GridItem): boolean {
-  return (
-    a.col < b.col + b.colSpan &&
-    a.col + a.colSpan > b.col &&
-    a.row < b.row + b.rowSpan &&
-    a.row + a.rowSpan > b.row
-  );
 }
 
 function itemTitle(item: GridItem): string {
@@ -203,6 +198,9 @@ export function GridView({
   onAdd,
   onUpdate,
   onDelete,
+  onCopy,
+  onPaste,
+  copiedLabel,
   onNotice,
 }: GridViewProps) {
   const frameRef = useRef<HTMLDivElement>(null);
@@ -248,19 +246,15 @@ export function GridView({
     return { cellW, cellH, width: cellW * page.gridCols, height: cellH * page.gridRows };
   }, [page, available]);
 
-  const freeCell = (colSpan: number, rowSpan: number, extra?: GridItem): { col: number; row: number } | null => {
+  const freeCell = (colSpan: number, rowSpan: number): { col: number; row: number } | null => {
     if (!page) return null;
-    // Backup columns/rows are 1-based, so the last occupied cell is col + colSpan - 1.
-    for (let row = 1; row + rowSpan - 1 <= page.gridRows; row += 1) {
-      for (let col = 1; col + colSpan - 1 <= page.gridCols; col += 1) {
-        const candidate = { col, row, colSpan, rowSpan };
-        const blocked = pageItems.some(
-          ({ item, index }) => index !== (extra ? layout.items.indexOf(extra) : -1) && overlaps(candidate, item),
-        );
-        if (!blocked) return { col, row };
-      }
-    }
-    return null;
+    // findFreeSlot walks the full 1-based grid and ignores overlapping candidates.
+    return findFreeSlot(layout.items, page, {
+      colSpan,
+      rowSpan,
+      itemType: "WIDGET",
+      allowOverlap: false,
+    });
   };
 
   const addBuiltIn = (kind: BuiltInWidgetKind) => {
@@ -405,13 +399,24 @@ export function GridView({
       return;
     }
     const candidate = drag.next;
-    const conflict = pageItems.some(({ item: other, index }) => {
-      if (index === drag.index) return false;
-      if (item.itemType === "APP_SHORTCUT" || other.itemType === "APP_SHORTCUT") return overlaps(candidate, other);
-      return false;
-    });
+    const conflict = placementConflict(
+      layout.items,
+      item.pageCoordX,
+      item.pageCoordY,
+      {
+        ...candidate,
+        itemType: item.itemType,
+        allowOverlap: item.allowOverlap === true,
+      },
+      drag.index,
+    );
     if (conflict) {
-      onNotice("error", "Shortcuts cannot overlap other items.");
+      onNotice(
+        "error",
+        item.itemType === "APP_SHORTCUT" || conflict.itemType === "APP_SHORTCUT"
+          ? "Shortcuts cannot overlap other items."
+          : "This widget cannot overlap another item. Turn on overlap in the widget definition first.",
+      );
       setPreview(null);
       return;
     }
@@ -437,6 +442,53 @@ export function GridView({
         app.packageName.toLowerCase().includes(query.trim().toLowerCase()),
   );
   const selected = selectedIndex !== null ? layout.items[selectedIndex] : null;
+
+  const applyGeometry = (patch: Partial<Pick<GridItem, "col" | "row" | "colSpan" | "rowSpan">>) => {
+    if (!selected || selectedIndex === null) return;
+    const next = {
+      col: patch.col ?? selected.col,
+      row: patch.row ?? selected.row,
+      colSpan: patch.colSpan ?? selected.colSpan,
+      rowSpan: patch.rowSpan ?? selected.rowSpan,
+    };
+    if (![next.col, next.row, next.colSpan, next.rowSpan].every((value) => Number.isFinite(value))) return;
+
+    next.colSpan = Math.max(1, Math.min(Math.round(next.colSpan), page.gridCols));
+    next.rowSpan = Math.max(1, Math.min(Math.round(next.rowSpan), page.gridRows));
+    next.col = Math.max(1, Math.min(Math.round(next.col), page.gridCols - next.colSpan + 1));
+    next.row = Math.max(1, Math.min(Math.round(next.row), page.gridRows - next.rowSpan + 1));
+
+    const conflict = placementConflict(
+      layout.items,
+      selected.pageCoordX,
+      selected.pageCoordY,
+      {
+        ...next,
+        itemType: selected.itemType,
+        allowOverlap: selected.allowOverlap === true,
+      },
+      selectedIndex,
+    );
+    if (conflict) {
+      onNotice(
+        "error",
+        selected.itemType === "APP_SHORTCUT" || conflict.itemType === "APP_SHORTCUT"
+          ? "Shortcuts cannot overlap other items."
+          : "That rectangle would overlap another widget.",
+      );
+      return;
+    }
+
+    if (
+      next.col === selected.col &&
+      next.row === selected.row &&
+      next.colSpan === selected.colSpan &&
+      next.rowSpan === selected.rowSpan
+    ) {
+      return;
+    }
+    onUpdate(selectedIndex, next);
+  };
 
   return (
     <div className="flex h-full min-h-0 bg-[#080808]">
@@ -610,13 +662,17 @@ export function GridView({
             </span>
           </div>
           {selected && selectedIndex !== null && (
-            <div className="flex items-center gap-2">
-              <span className="hidden max-w-48 truncate font-mono text-[10px] text-[#a8a29a] sm:inline">
+            <div className="flex items-center gap-1.5">
+              <span className="hidden max-w-40 truncate font-mono text-[10px] text-[#a8a29a] lg:inline">
                 {itemTitle(selected)}
               </span>
-              <span className="hidden font-mono text-[9px] text-[#6b6157] sm:inline">
-                {selected.col},{selected.row} · {selected.colSpan}×{selected.rowSpan}
-              </span>
+              <button
+                type="button"
+                className="rounded-lg border border-[#3a3a3a] bg-[#141414] px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-[#a8a29a] transition hover:border-[#e6e2d8] hover:text-[#e6e2d8]"
+                onClick={() => onCopy(selectedIndex)}
+              >
+                Copy
+              </button>
               <button
                 type="button"
                 className="rounded-lg border border-[#4a1f1f] bg-[#1c0f0f] px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-[#ef4444] transition hover:border-[#ef4444]"
@@ -626,7 +682,50 @@ export function GridView({
               </button>
             </div>
           )}
+          <button
+            type="button"
+            disabled={!copiedLabel}
+            title={copiedLabel ? `Paste ${copiedLabel}` : "Copy an item first"}
+            className="rounded-lg border border-[#3a3a3a] bg-[#141414] px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-[#a8a29a] transition hover:border-[#e6e2d8] hover:text-[#e6e2d8] disabled:cursor-not-allowed disabled:opacity-40"
+            onClick={onPaste}
+          >
+            Paste
+          </button>
         </div>
+
+        {selected && selectedIndex !== null && (
+          <div className="flex flex-wrap items-end gap-2 border-b border-[#1e1e1e] bg-[#0b0b0b] px-3 py-2 md:px-4">
+            <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#6b6157]">Exact placement</span>
+            {(
+              [
+                { key: "col", label: "Column", value: selected.col, min: 1, max: page.gridCols },
+                { key: "row", label: "Row", value: selected.row, min: 1, max: page.gridRows },
+                { key: "colSpan", label: "Width", value: selected.colSpan, min: 1, max: page.gridCols },
+                { key: "rowSpan", label: "Height", value: selected.rowSpan, min: 1, max: page.gridRows },
+              ] as const
+            ).map((field) => (
+              <label key={field.key} className="flex items-center gap-1.5">
+                <span className="font-mono text-[9px] uppercase tracking-wider text-[#8a837a]">{field.label}</span>
+                <input
+                  type="number"
+                  aria-label={`${field.label} of selected item`}
+                  value={field.value}
+                  min={field.min}
+                  max={field.max}
+                  className="w-14 rounded-lg border border-[#2f2f2f] bg-[#111111] px-1.5 py-1 font-mono text-[10px] text-[#ededed] outline-none focus:border-[#e6e2d8]"
+                  onFocus={(event) => event.currentTarget.select()}
+                  onChange={(event) => {
+                    const value = event.currentTarget.valueAsNumber;
+                    if (Number.isFinite(value)) applyGeometry({ [field.key]: value });
+                  }}
+                />
+              </label>
+            ))}
+            <span className="pb-1 font-mono text-[9px] text-[#4a4a4a]">
+              {page.gridCols}×{page.gridRows} grid
+            </span>
+          </div>
+        )}
 
         {selected &&
           selectedIndex !== null &&
