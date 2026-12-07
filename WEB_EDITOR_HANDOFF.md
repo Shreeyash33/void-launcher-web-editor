@@ -5,6 +5,11 @@
 **Source backup before this handoff:** `backups\void-launcher-source-20261121-184651.zip`  
 **Build state at baseline:** `testDebugUnitTest`, `assembleDebug`, `assembleRelease` green with the serialized `--no-daemon --max-workers=1` command.
 
+> **2026-12-05 update:** the Android session re-checked these rules at HEAD `61da8d7`
+> (launcher `0.6.0`, contract still `1`) and confirmed four behavior drifts. The affected
+> rows below are corrected inline; see `Shared/ANDROID_WEB_EDITOR_ROUNDTRIP_RESPONSE_v1.md`.
+> Still unverified on a real device: visual rendering, SAF multi-select and status strings.
+
 ## For the receiving OpenCode session
 
 Build a **separate web editor** that lets the user edit the whole Void Launcher map, per-page `10 x 20` grids, and widget placements, then **export JSON files** that the existing Android launcher can import with its `IMPORT` flow.
@@ -116,8 +121,8 @@ The launcher uses **backup format version 1** only.
 | `theme` | string | Always | Uppercase `ThemeMode` name. Defaults to `""` if absent, which leaves the previous theme unchanged. Invalid values are silently ignored. |
 | `orientation` | string | Always | Uppercase `OrientationMode` name. Missing/invalid becomes `PORTRAIT`. |
 | `showCoordinateDetail` | boolean | Always | Defaults to `true`; also controls the `PAGE_INFO` coordinate line and map tile coordinate text. |
-| `customPalette` | object or `null` | Optional | Omitted/`null` leaves the device's existing palette unchanged. If present, all eight color keys are required strings. |
-| `backgrounds` | array | Always emit an array | Empty array is a **no-op** on import; existing backgrounds remain. A non-empty valid array replaces all backgrounds. Invalid rows are skipped. |
+| `customPalette` | object or `null` | Optional | Omitted/`null` **clears** the device's custom palette on current Android. To keep `CUSTOM`, emit all eight color keys. |
+| `backgrounds` | array | Always emit an array | An empty array **clears all backgrounds and stored background images** on current Android. A non-empty valid array replaces all backgrounds. Invalid rows are skipped. |
 | `pages` | array | Always | Missing/wrong type becomes `[]`. Malformed rows are skipped. |
 | `edges` | array | Always | Missing/wrong type becomes `[]`. Malformed rows are skipped. |
 | `items` | array | Always | Missing/wrong type becomes `[]`. Malformed rows are skipped. |
@@ -590,7 +595,7 @@ Invalid or missing values become `PORTRAIT` on import.
 
 # 8. Backgrounds
 
-There is no `NONE` kind. “No background” is the absence of a background row. Because an empty `backgrounds` array is an import no-op, the current Android importer cannot clear all backgrounds through JSON.
+There is no `NONE` kind. “No background” is the absence of a background row. Exporting an empty `backgrounds` array clears every background and stored background image on current Android (verified at `61da8d7`).
 
 ```json
 {
@@ -669,7 +674,7 @@ When the user imports the exported file:
 6. Home coordinate is set from `homeCoordX/homeCoordY`.
 7. Theme is applied with `ThemeMode.valueOf(payload.theme)`; invalid theme leaves the previous theme unchanged.
 8. `MainActivity` applies orientation, coordinate-detail, and custom palette. A missing palette clears the previous custom palette.
-9. Backgrounds are restored by page coordinates. Valid rows replace all backgrounds. Invalid rows are skipped. Empty array is a no-op.
+9. Backgrounds are restored by page coordinates. Valid rows replace all backgrounds. Invalid rows are skipped. An empty array clears all backgrounds and stored images.
 10. Status is `BACKUP RESTORED (N LINKS)`, or `BACKUP RESTORED (N ITEMS SKIPPED)` / `BACKUP RESTORED (PAGES SYNTHESIZED)` when the restore reports skips or synthesized pages.
 
 Not restored by this format:
@@ -743,6 +748,7 @@ Validation rules (mirror of Android's bundle validator):
 Import/export behavior:
 
 - Android `EXPORT` always writes this file, even when `widgets` is empty, so export → import → export is stable.
+- Importing `{"version":1,"widgets":[]}` replaces all definitions with none; the layout is untouched. The Web editor treats this as an explicit "delete every custom widget" push.
 - Android `IMPORT` accepts the layout and this bundle in the same multi-file SAF selection, in either order. A bundle-only import updates definitions and rehydrates existing `CUSTOM WIDGET MISSING` placeholders without changing the layout.
 - A layout-only import keeps custom references even when the definitions are absent; those items render as missing-widget placeholders and are never dropped.
 - The web editor must offer parallel import/export for both files and keep bundle definitions in `localStorage`.
@@ -834,7 +840,7 @@ Use this as a reset/default template. It creates the launcher's five-page starte
 }
 ```
 
-Note: importing this template does not clear existing backgrounds because `backgrounds` is empty.
+Note: importing this template **clears** existing backgrounds on current Android because `backgrounds` is empty.
 
 ---
 

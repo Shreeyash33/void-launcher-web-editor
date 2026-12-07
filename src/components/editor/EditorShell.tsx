@@ -20,7 +20,7 @@ import {
   type Page,
   type SwipeDirection,
 } from "@/lib/model";
-import { normalizeBundle, serializeBundle, validateBundle } from "@/lib/bundle";
+import { createEmptyBundle, normalizeBundle, serializeBundle, validateBundle } from "@/lib/bundle";
 import { useBundleStore } from "@/lib/useBundleStore";
 import { useInventoryStore } from "@/lib/useInventoryStore";
 import { useLayoutStore } from "@/lib/useLayoutStore";
@@ -514,12 +514,17 @@ export function EditorShell() {
   const handleBundleExport = () => {
     if (!bundle) return;
     downloadJson(serializeBundle(bundle), "voidlauncher-widgets.json");
-    flash("info", "Exported voidlauncher-widgets.json.");
+    flash("info", `Exported voidlauncher-widgets.json with ${bundle.widgets.length} widget${bundle.widgets.length === 1 ? "" : "s"}.`);
   };
 
   const handleBundleClear = () => {
-    setBundle(null);
-    flash("info", "Cleared the widget bundle. Custom widget placements remain as placeholders.");
+    // An empty bundle is an explicit "delete every definition" instruction on Android,
+    // unlike null, which means "no bundle file". Keep the bundle so export can clear the phone.
+    setBundle(createEmptyBundle());
+    flash(
+      "info",
+      "Cleared the widget bundle. Exporting now sends an empty bundle, which deletes all custom widget definitions on the phone. Placements stay as placeholders until you import.",
+    );
   };
 
   const handleWidgetRename = (oldId: string, nextId: string) => {
@@ -566,7 +571,7 @@ export function EditorShell() {
 
   const handleExport = () => {
     downloadJson(serializeLayout(layout), "voidlauncher-backup.json");
-    if (bundle && bundle.widgets.length > 0) {
+    if (bundle) {
       window.setTimeout(() => downloadJson(serializeBundle(bundle), "voidlauncher-widgets.json"), 300);
     }
     if (errorCount > 0) {
@@ -577,8 +582,10 @@ export function EditorShell() {
     } else {
       flash(
         "info",
-        bundle && bundle.widgets.length > 0
-          ? "Exported layout and widget bundle."
+        bundle
+          ? bundle.widgets.length === 0
+            ? "Exported layout and an empty widget bundle (clears custom widgets on the phone)."
+            : "Exported layout and widget bundle."
           : "Exported voidlauncher-backup.json.",
       );
     }

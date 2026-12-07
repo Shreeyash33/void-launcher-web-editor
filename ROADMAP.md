@@ -25,18 +25,21 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] Item bounds follow `col + colSpan <= gridCols` so exports pass Android validation
 - [x] Custom widget placement (`custom:<id>`) from the imported bundle
 - [x] Missing-widget warning with a one-click Create action, plus a MISSING badge on orphaned grid items
+- [x] `APP_LIST` membership editor (inventory chips plus a raw package list; empty means "add apps on the phone")
 
 ## 3. Import / export module — **done (v1)**
 
 - [x] Import widget bundle (`voidlauncher-widgets.json`) with IndexedDB persistence
 - [x] Bundle validator mirroring the Android limits (IDs, names, spans, payload, external resources)
 - [x] Validation summary: bundle errors count toward the Issues badge, warnings stay in the Widgets tab
-- [x] Header export writes the layout, and the widget bundle when one is loaded
+- [x] Header export writes the layout and the widget bundle whenever one exists, including an empty bundle that clears phone definitions
 - [x] Custom widget placement from the bundle palette
 - [x] Unknown-key preservation for root/page/edge/item/background/customization/widget data
 - [x] Export and transfer strip internal `__extra` bags; known keys always win over preserved ones
 - [x] Compile-and-run round-trip check: `npm run test:roundtrip`
-- [ ] Round-trip verification against the Android app — request sent in `Shared/WEB_EDITOR_ROUNDTRIP_REQUEST_v1.md`, response pending
+- [x] Android round-trip pass at codec/validator level: every Web fixture was accepted, and the Android exports import cleanly
+- [x] Drift fixes: seed the palette for `CUSTOM`, export/clear an empty bundle, normalize `appListPackages`, update background-clear copy
+- [ ] Device-only checks remain: visual map/grid/background/widget rendering, SAF multi-select and on-screen status strings (see `Shared/ANDROID_WEB_EDITOR_ROUNDTRIP_RESPONSE_v1.md`)
 
 ## 4. Transfer method — **done (v1)**
 
@@ -75,6 +78,7 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] Background editor: global and per-page colour backgrounds with opacity
 - [x] Background editor: global and per-page gradients (2–5 stops, positions, opacity, angle)
 - [x] Background editor: image backgrounds (file picker, token, 2 MiB cap, magic-byte preview)
+- [x] Empty `backgrounds` export intentionally clears all backgrounds and stored background images on current Android
 - [x] App customization editor: nickname, favourite/hidden, font, size, weight, spacing, colour, alignment, case
 
 ## 7. Custom widget authoring — **done (v1)**

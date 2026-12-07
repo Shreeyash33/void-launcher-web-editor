@@ -460,8 +460,9 @@ export function BackgroundEditor({ layout, onChange }: BackgroundEditorProps) {
       )}
 
       <p className="text-[10px] leading-relaxed text-[#6b6157]">
-        Page rows override the global row. No background means no row at all; an empty{" "}
-        <span className="font-mono">backgrounds</span> array is a no-op on import.
+        Page rows override the global row. No background means no row at all. An empty{" "}
+        <span className="font-mono">backgrounds</span> array clears every background, including stored images,
+        on the current Android build.
       </p>
     </div>
   );

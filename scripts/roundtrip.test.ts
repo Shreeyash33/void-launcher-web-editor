@@ -6,7 +6,12 @@
  */
 import { decompressFromEncodedURIComponent } from "lz-string";
 import { normalizeBundle, serializeBundle } from "../src/lib/bundle";
-import { normalizeLayout, serializeLayout } from "../src/lib/model";
+import {
+  DEFAULT_PALETTE,
+  normalizeAppListPackages,
+  normalizeLayout,
+  serializeLayout,
+} from "../src/lib/model";
 import { decodeTransfer, encodeTransfer } from "../src/lib/transfer";
 
 function check(condition: unknown, name: string): void {
@@ -130,5 +135,58 @@ if (decoded) {
   check(decodedLayout.items[0].futureItem === true, "transfer keeps layout item extras");
   check(decodedBundle?.widgets[0].futureWidget?.keep === true, "transfer keeps bundle widget extras");
 }
+
+// Android behavior confirmed in Shared/ANDROID_WEB_EDITOR_ROUNDTRIP_RESPONSE_v1.md:
+// an empty bundle clears every definition, CUSTOM without a palette clears it on the phone,
+// and appListPackages values are trimmed, de-duplicated and sorted.
+const emptyBundle = normalizeBundle({ version: 1, widgets: [] });
+const emptyBundleOut = serializeBundle(emptyBundle) as any;
+check(emptyBundle.widgets.length === 0, "empty bundle normalizes");
+check(emptyBundleOut.version === 1 && emptyBundleOut.widgets.length === 0, "empty bundle serializes as widgets: []");
+
+const customWithoutPalette = serializeLayout(
+  normalizeLayout({ ...rawLayout, theme: "CUSTOM", customPalette: null }),
+) as any;
+check(customWithoutPalette.customPalette?.background === DEFAULT_PALETTE.background, "CUSTOM seeds the default palette");
+check(
+  Object.keys(customWithoutPalette.customPalette ?? {}).length >= 8,
+  "CUSTOM export always contains all palette roles",
+);
+
+const darkWithoutPalette = serializeLayout(
+  normalizeLayout({ ...rawLayout, theme: "DARK", customPalette: null }),
+) as any;
+check(darkWithoutPalette.customPalette === null, "non-CUSTOM keeps a null palette");
+
+const partialPalette = serializeLayout(
+  normalizeLayout({ ...rawLayout, theme: "CUSTOM", customPalette: { primary: "#FF123456" } }),
+) as any;
+check(partialPalette.customPalette?.primary === "#FF123456", "CUSTOM keeps supplied palette roles");
+check(partialPalette.customPalette?.outline === DEFAULT_PALETTE.outline, "CUSTOM fills missing palette roles");
+
+check(normalizeAppListPackages(" b\n a \n a\n\n") === "a\nb", "APP_LIST packages are trimmed, sorted and deduped");
+check(normalizeAppListPackages("") === undefined, "empty APP_LIST membership omits the key");
+check(normalizeAppListPackages(null) === undefined, "null APP_LIST membership omits the key");
+
+const appListLayout = normalizeLayout({
+  ...rawLayout,
+  items: [
+    {
+      ...rawLayout.items[0],
+      referenceId: "builtin:APP_LIST",
+      widgetKind: "APP_LIST",
+      appListPackages: " b\n a \n a\n\n",
+    },
+  ],
+});
+const appListOut = serializeLayout(appListLayout) as any;
+check(appListOut.items[0].appListPackages === "a\nb", "layout export normalizes APP_LIST membership");
+
+const encodedEmptyBundle = encodeTransfer({ layout, bundle: emptyBundle });
+const decodedEmptyBundle = decodeTransfer(encodedEmptyBundle);
+check(
+  decodedEmptyBundle?.bundle?.widgets.length === 0,
+  "transfer keeps an empty bundle as an explicit clear instruction",
+);
 
 console.log("\nAll round-trip checks passed.");

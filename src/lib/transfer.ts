@@ -70,7 +70,7 @@ export function buildShareFiles(layout: LayoutDocument, bundle: WidgetBundle | n
       type: "application/json",
     }),
   ];
-  if (bundle && bundle.widgets.length > 0) {
+  if (bundle) {
     files.push(
       new File([JSON.stringify(serializeBundle(bundle), null, 2)], "voidlauncher-widgets.json", {
         type: "application/json",

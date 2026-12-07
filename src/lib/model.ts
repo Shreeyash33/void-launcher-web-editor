@@ -387,12 +387,26 @@ function normalizeEdge(raw: unknown): Edge | null {
   };
 }
 
+export function normalizeAppListPackages(value: string | null | undefined): string | undefined {
+  const packages = [
+    ...new Set(
+      (value ?? "")
+        .split("\n")
+        .map((entry) => entry.trim())
+        .filter(Boolean),
+    ),
+  ].sort();
+  return packages.length > 0 ? packages.join("\n") : undefined;
+}
+
 function normalizeItem(raw: unknown): GridItem | null {
   const i = asObject(raw);
   if (!i) return null;
   const itemType = asString(i.itemType, "WIDGET") === "APP_SHORTCUT" ? "APP_SHORTCUT" : "WIDGET";
   const kind = asString(i.widgetKind, "");
   const extra = extrasOf(i, ITEM_KEYS);
+  const packages =
+    typeof i.appListPackages === "string" ? normalizeAppListPackages(i.appListPackages) : undefined;
   return {
     pageCoordX: asInt(i.pageCoordX, 0),
     pageCoordY: asInt(i.pageCoordY, 0),
@@ -404,7 +418,7 @@ function normalizeItem(raw: unknown): GridItem | null {
     referenceId: asString(i.referenceId, ""),
     allowOverlap: i.allowOverlap === true,
     ...(kind === "APP_LIST" || kind === "CLOCK" || kind === "PAGE_INFO" ? { widgetKind: kind } : {}),
-    ...(typeof i.appListPackages === "string" ? { appListPackages: i.appListPackages } : {}),
+    ...(packages ? { appListPackages: packages } : {}),
     ...(extra ? { __extra: extra } : {}),
   };
 }
@@ -451,6 +465,17 @@ function normalizeCustomizations(raw: unknown): AppCustomization[] {
   return [...result.values()];
 }
 
+function normalizePalette(raw: unknown): CustomPalette | null {
+  const palette = asObject(raw);
+  if (!palette) return null;
+  const next = { ...DEFAULT_PALETTE, ...palette } as CustomPalette;
+  for (const key of PALETTE_KEYS) {
+    const value = palette[key];
+    next[key] = typeof value === "string" && value.trim() ? value : DEFAULT_PALETTE[key];
+  }
+  return next;
+}
+
 export function normalizeLayout(raw: unknown): LayoutDocument {
   const r = asObject(raw);
   if (!r) return createCanonicalLayout();
@@ -463,17 +488,21 @@ export function normalizeLayout(raw: unknown): LayoutDocument {
   const edges = Array.isArray(r.edges) ? r.edges.map(normalizeEdge).filter((e): e is Edge => !!e) : [];
   const items = Array.isArray(r.items) ? r.items.map(normalizeItem).filter((i): i is GridItem => !!i) : [];
   const theme = asString(r.theme, "SYSTEM");
+  const normalizedTheme = THEMES.includes(theme as ThemeMode) ? (theme as ThemeMode) : "SYSTEM";
   const orientation = asString(r.orientation, "PORTRAIT");
+  const palette = normalizePalette(r.customPalette);
   const extra = extrasOf(r, LAYOUT_ROOT_KEYS);
 
   return {
     version: 1,
     homeCoordX: asInt(r.homeCoordX, 0),
     homeCoordY: asInt(r.homeCoordY, 0),
-    theme: THEMES.includes(theme as ThemeMode) ? (theme as ThemeMode) : "SYSTEM",
+    theme: normalizedTheme,
     orientation: ORIENTATIONS.includes(orientation as OrientationMode) ? (orientation as OrientationMode) : "PORTRAIT",
     showCoordinateDetail: r.showCoordinateDetail !== false,
-    customPalette: asObject(r.customPalette) as unknown as CustomPalette | null,
+    // Current Android clears the custom palette when the key is null, even for CUSTOM.
+    // Seed the default so a CUSTOM layout always exports a complete palette.
+    customPalette: normalizedTheme === "CUSTOM" ? (palette ?? { ...DEFAULT_PALETTE }) : palette,
     backgrounds: normalizeBackgrounds(r.backgrounds),
     pages,
     edges,

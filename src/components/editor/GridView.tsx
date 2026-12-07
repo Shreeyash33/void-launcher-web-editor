@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { normalizeAppListPackages } from "@/lib/model";
 import type {
   BuiltInWidgetKind,
   CustomWidgetDefinition,
@@ -66,6 +67,111 @@ function itemTitle(item: GridItem): string {
   if (item.referenceId.startsWith("builtin:")) return item.referenceId.slice(8);
   if (item.referenceId.startsWith("custom:")) return item.referenceId.slice(7);
   return item.referenceId;
+}
+
+function AppListMembership({
+  value,
+  apps,
+  onChange,
+}: {
+  value: string | undefined;
+  apps: DeviceInventory["apps"];
+  onChange: (next: string | undefined) => void;
+}) {
+  const [draft, setDraft] = useState(value ?? "");
+  useEffect(() => setDraft(value ?? ""), [value]);
+
+  const selected = new Set(
+    (value ?? "")
+      .split("\n")
+      .map((entry) => entry.trim())
+      .filter(Boolean),
+  );
+  const known = new Set(apps.map((app) => app.packageName));
+  const unknown = [...selected].filter((pkg) => !known.has(pkg)).sort();
+
+  const toggle = (packageName: string) => {
+    const next = new Set(selected);
+    if (next.has(packageName)) next.delete(packageName);
+    else next.add(packageName);
+    onChange(normalizeAppListPackages([...next].join("\n")));
+  };
+
+  return (
+    <div className="shrink-0 border-b border-[#1e1e1e] bg-[#0b0b0b] px-3 py-2 md:px-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#6b6157]">
+          APP_LIST membership
+        </span>
+        <span className="font-mono text-[9px] text-[#4a4a4a]">
+          {selected.size} package{selected.size === 1 ? "" : "s"}
+        </span>
+        {selected.size > 0 && (
+          <button
+            type="button"
+            className="rounded border border-[#3a3a3a] bg-[#141414] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-[#a8a29a] transition hover:border-[#e6e2d8] hover:text-[#e6e2d8]"
+            onClick={() => onChange(undefined)}
+          >
+            Clear
+          </button>
+        )}
+      </div>
+
+      <div className="mt-1.5 flex flex-wrap gap-1">
+        {apps.map((app) => {
+          const active = selected.has(app.packageName);
+          return (
+            <button
+              key={app.packageName}
+              type="button"
+              title={app.packageName}
+              aria-pressed={active}
+              className={`max-w-full truncate rounded border px-1.5 py-0.5 text-[10px] transition ${
+                active
+                  ? "border-[#e6e2d8] bg-[#e6e2d8] text-[#080808]"
+                  : "border-[#2f2f2f] bg-[#121212] text-[#a8a29a] hover:border-[#6b6157]"
+              }`}
+              onClick={() => toggle(app.packageName)}
+            >
+              {app.label}
+            </button>
+          );
+        })}
+        {unknown.map((packageName) => (
+          <button
+            key={packageName}
+            type="button"
+            title={`${packageName} (not in this inventory)`}
+            className="max-w-full truncate rounded border border-[#4a3a1f] bg-[#1c160f] px-1.5 py-0.5 font-mono text-[9px] text-[#d9a441] transition hover:border-[#d9a441]"
+            onClick={() => toggle(packageName)}
+          >
+            {packageName} ×
+          </button>
+        ))}
+        {apps.length === 0 && unknown.length === 0 && (
+          <span className="text-[10px] leading-relaxed text-[#6b6157]">
+            Import a device inventory to pick apps here, or type package names below.
+          </span>
+        )}
+      </div>
+
+      <textarea
+        value={draft}
+        rows={2}
+        spellCheck={false}
+        aria-label="APP_LIST package names"
+        placeholder="com.example.app (one package per line)"
+        className="mt-1.5 w-full resize-y rounded-lg border border-[#2f2f2f] bg-[#0e0e0e] px-2 py-1 font-mono text-[10px] text-[#ededed] outline-none focus:border-[#e6e2d8]"
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => onChange(normalizeAppListPackages(draft))}
+      />
+      <p className="mt-1 text-[9px] leading-relaxed text-[#6b6157]">
+        One package per line. Empty shows{" "}
+        <span className="font-mono text-[#a8a29a]">OPEN WIDGET MENU TO ADD APPS</span> on the phone; it does not
+        mean all apps. The launcher trims, de-duplicates and sorts entries.
+      </p>
+    </div>
+  );
 }
 
 function shortcutVisual(packageName: string, label?: string): { initial: string; style: CSSProperties } {
@@ -521,6 +627,16 @@ export function GridView({
             </div>
           )}
         </div>
+
+        {selected &&
+          selectedIndex !== null &&
+          (selected.widgetKind === "APP_LIST" || selected.referenceId === "builtin:APP_LIST") && (
+            <AppListMembership
+              value={selected.appListPackages ?? undefined}
+              apps={inventory?.apps ?? []}
+              onChange={(next) => onUpdate(selectedIndex, { appListPackages: next })}
+            />
+          )}
 
         <div ref={frameRef} className="relative grid min-h-0 flex-1 place-items-center overflow-hidden p-6">
           <div

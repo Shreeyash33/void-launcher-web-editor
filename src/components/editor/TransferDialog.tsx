@@ -177,8 +177,13 @@ export function TransferDialog({
             >
               <span className="text-sm font-semibold">Download files</span>
               <span className="text-[11px] leading-snug opacity-80">
-                Saves {bundle && bundle.widgets.length > 0 ? "the layout and widget bundle" : "the layout"} to this
-                computer. Then move them to the phone by USB, cloud drive or chat.
+                Saves{" "}
+                {bundle
+                  ? bundle.widgets.length === 0
+                    ? "the layout and an empty bundle that clears custom widgets"
+                    : "the layout and widget bundle"
+                  : "the layout"}{" "}
+                to this computer. Then move them to the phone by USB, cloud drive or chat.
               </span>
             </button>
             <button
@@ -268,7 +273,7 @@ export function TransferDialog({
               <li>
                 <span className="font-mono text-[#e6e2d8]">1.</span> Get{" "}
                 <span className="font-mono text-[#e6e2d8]">voidlauncher-backup.json</span>
-                {bundle && bundle.widgets.length > 0 ? (
+                {bundle ? (
                   <>
                     {" "}
                     and <span className="font-mono text-[#e6e2d8]">voidlauncher-widgets.json</span>
@@ -285,6 +290,11 @@ export function TransferDialog({
                 <span className="font-mono text-[#e6e2d8]">voidlauncher-inventory.json</span> here only to place
                 real apps.
               </li>
+              {bundle && bundle.widgets.length === 0 && (
+                <li className="rounded-lg border border-[#4a3a1f] bg-[#1c160f] px-2 py-1.5 text-[10px] text-[#d9a441]">
+                  This bundle is empty on purpose. Importing it deletes every custom widget definition on the phone.
+                </li>
+              )}
             </ol>
           </section>
         </div>
