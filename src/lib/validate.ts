@@ -149,10 +149,11 @@ export function validateLayout(doc: LayoutDocument): ValidationIssue[] {
     const rowSpanOk = validInteger(item.rowSpan) && item.rowSpan > 0;
     if (!colSpanOk) issues.push(issue("INVALID ITEM COL SPAN", `INVALID ITEM COL SPAN ${item.colSpan}`, page));
     if (!rowSpanOk) issues.push(issue("INVALID ITEM ROW SPAN", `INVALID ITEM ROW SPAN ${item.rowSpan}`, page));
-    if (colSpanOk && item.col + item.colSpan > page.gridCols) {
+    // col/row are 1-based, so a 1x1 item at col 10, row 20 fits a 10x20 grid.
+    if (colSpanOk && item.col + item.colSpan - 1 > page.gridCols) {
       issues.push(issue("ITEM EXCEEDS GRID COLS", `ITEM EXCEEDS GRID COLS ${item.pageCoordX},${item.pageCoordY}`, page));
     }
-    if (rowSpanOk && item.row + item.rowSpan > page.gridRows) {
+    if (rowSpanOk && item.row + item.rowSpan - 1 > page.gridRows) {
       issues.push(issue("ITEM EXCEEDS GRID ROWS", `ITEM EXCEEDS GRID ROWS ${item.pageCoordX},${item.pageCoordY}`, page));
     }
     if (!item.referenceId || item.referenceId.trim().length === 0) {

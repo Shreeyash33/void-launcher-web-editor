@@ -331,10 +331,11 @@ Default built-in spans used by the launcher picker and seed data:
 - Grid dimensions are per page; default `10` cols by `20` rows.
 - `col`, `row`, spans must be integers.
 - Backup files must use `col >= 1` and `row >= 1`; `BackupValidator` emits `INVALID ITEM COL`/`INVALID ITEM ROW` otherwise and the whole file is rejected.
-- `col + colSpan <= gridCols`.
-- `row + rowSpan <= gridRows`.
+- `col + colSpan - 1 <= gridCols` (1-based, so a 1x1 item at `col=10` fits a 10-column page).
+- `row + rowSpan - 1 <= gridRows`.
 - `colSpan` and `rowSpan` must be positive and not larger than the grid.
 - Rectangles are half-open: an item at `col=1, colSpan=4` occupies columns 1,2,3,4.
+- **Known Android bug:** `BackupValidator` through `6a396ce` uses `col + colSpan <= gridCols`, which rejects any item in the last column or row. The Web editor now uses the correct `- 1` bound. Android needs the same one-line fix before those exports can be imported; otherwise the file fails with `ITEM EXCEEDS GRID COLS`/`ITEM EXCEEDS GRID ROWS`.
 - Known launcher inconsistency: the in-app `PlacementResolver` allows `col >= 0`, so a widget dragged to the first column in the app can be exported with `col=0` and then rejected on re-import. The web editor must emit `>= 1`. This launcher-side mismatch is tracked separately.
 - `APP_SHORTCUT` cannot overlap anything.
 - `WIDGET`/`WIDGET` overlap requires `allowOverlap: true` on the candidate.

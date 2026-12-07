@@ -22,7 +22,8 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] Built-in widget placement: `APP_LIST`, `CLOCK`, `PAGE_INFO`
 - [x] App shortcut placement from the imported app list, with overlap blocking
 - [x] System widget placement using the inventory's minimum spans
-- [x] Item bounds follow `col + colSpan <= gridCols` so exports pass Android validation
+- [x] Grid editing uses the full 1-based range (`col + colSpan - 1 <= gridCols`), so column 10 and row 20 are reachable
+- [ ] Android `BackupValidator` needs the same `- 1` bound before last-column/row exports can import (see the known-bug note in `WEB_EDITOR_HANDOFF.md`)
 - [x] Custom widget placement (`custom:<id>`) from the imported bundle
 - [x] Missing-widget warning with a one-click Create action, plus a MISSING badge on orphaned grid items
 - [x] `APP_LIST` membership editor (inventory chips plus a raw package list; empty means "add apps on the phone")

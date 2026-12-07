@@ -250,9 +250,9 @@ export function GridView({
 
   const freeCell = (colSpan: number, rowSpan: number, extra?: GridItem): { col: number; row: number } | null => {
     if (!page) return null;
-    // Backup format bound: col + colSpan <= gridCols with 1-based columns.
-    for (let row = 1; row + rowSpan <= page.gridRows; row += 1) {
-      for (let col = 1; col + colSpan <= page.gridCols; col += 1) {
+    // Backup columns/rows are 1-based, so the last occupied cell is col + colSpan - 1.
+    for (let row = 1; row + rowSpan - 1 <= page.gridRows; row += 1) {
+      for (let col = 1; col + colSpan - 1 <= page.gridCols; col += 1) {
         const candidate = { col, row, colSpan, rowSpan };
         const blocked = pageItems.some(
           ({ item, index }) => index !== (extra ? layout.items.indexOf(extra) : -1) && overlaps(candidate, item),
@@ -266,8 +266,8 @@ export function GridView({
   const addBuiltIn = (kind: BuiltInWidgetKind) => {
     if (!page) return;
     const span = BUILTIN_SPANS[kind];
-    const colSpan = Math.max(1, Math.min(span.colSpan, page.gridCols - 1));
-    const rowSpan = Math.max(1, Math.min(span.rowSpan, page.gridRows - 1));
+    const colSpan = Math.max(1, Math.min(span.colSpan, page.gridCols));
+    const rowSpan = Math.max(1, Math.min(span.rowSpan, page.gridRows));
     const slot = freeCell(colSpan, rowSpan);
     if (!slot) {
       onNotice("error", "No free space on this page for that widget.");
@@ -306,8 +306,8 @@ export function GridView({
 
   const addSystemWidget = (provider: string, minColSpan: number, minRowSpan: number) => {
     if (!page) return;
-    const colSpan = Math.max(1, Math.min(minColSpan, page.gridCols - 1));
-    const rowSpan = Math.max(1, Math.min(minRowSpan, page.gridRows - 1));
+    const colSpan = Math.max(1, Math.min(minColSpan, page.gridCols));
+    const rowSpan = Math.max(1, Math.min(minRowSpan, page.gridRows));
     const slot = freeCell(colSpan, rowSpan);
     if (!slot) {
       onNotice("error", "No free space on this page for that widget.");
@@ -327,8 +327,8 @@ export function GridView({
 
   const addCustomWidget = (widget: CustomWidgetDefinition) => {
     if (!page) return;
-    const colSpan = Math.max(1, Math.min(widget.colSpan, page.gridCols - 1));
-    const rowSpan = Math.max(1, Math.min(widget.rowSpan, page.gridRows - 1));
+    const colSpan = Math.max(1, Math.min(widget.colSpan, page.gridCols));
+    const rowSpan = Math.max(1, Math.min(widget.rowSpan, page.gridRows));
     const slot = freeCell(colSpan, rowSpan);
     if (!slot) {
       onNotice("error", "No free space on this page for that widget.");
@@ -379,13 +379,13 @@ export function GridView({
     if (Math.abs(dCol) + Math.abs(dRow) > 0) drag.moved = true;
 
     if (drag.kind === "move") {
-      const col = Math.min(Math.max(1, drag.col + dCol), page.gridCols - drag.colSpan);
-      const row = Math.min(Math.max(1, drag.row + dRow), page.gridRows - drag.rowSpan);
+      const col = Math.min(Math.max(1, drag.col + dCol), page.gridCols - drag.colSpan + 1);
+      const row = Math.min(Math.max(1, drag.row + dRow), page.gridRows - drag.rowSpan + 1);
       drag.next = { col, row, colSpan: drag.colSpan, rowSpan: drag.rowSpan };
       setPreview({ index: drag.index, ...drag.next });
     } else {
-      const colSpan = Math.min(Math.max(1, drag.colSpan + dCol), page.gridCols - drag.col, 10);
-      const rowSpan = Math.min(Math.max(1, drag.rowSpan + dRow), page.gridRows - drag.row, 20);
+      const colSpan = Math.min(Math.max(1, drag.colSpan + dCol), page.gridCols - drag.col + 1);
+      const rowSpan = Math.min(Math.max(1, drag.rowSpan + dRow), page.gridRows - drag.row + 1);
       drag.next = { col: drag.col, row: drag.row, colSpan, rowSpan };
       setPreview({ index: drag.index, ...drag.next });
     }

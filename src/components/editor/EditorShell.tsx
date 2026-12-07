@@ -417,8 +417,8 @@ export function EditorShell() {
             : event.key === "ArrowUp"
               ? [0, -1]
               : [0, 1];
-      const col = Math.min(Math.max(1, item.col + delta[0]), selectedPage.gridCols - item.colSpan);
-      const row = Math.min(Math.max(1, item.row + delta[1]), selectedPage.gridRows - item.rowSpan);
+      const col = Math.min(Math.max(1, item.col + delta[0]), selectedPage.gridCols - item.colSpan + 1);
+      const row = Math.min(Math.max(1, item.row + delta[1]), selectedPage.gridRows - item.rowSpan + 1);
       if (col === item.col && row === item.row) return;
 
       if (item.itemType === "APP_SHORTCUT") {

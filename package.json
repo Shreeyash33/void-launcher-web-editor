@@ -9,7 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:roundtrip": "tsc scripts/roundtrip.test.ts src/lib/model.ts src/lib/background.ts src/lib/unknown.ts src/lib/bundle.ts src/lib/transfer.ts --outDir .tmp-test --rootDir . --module commonjs --target es2021 --moduleResolution node --esModuleInterop --skipLibCheck --lib es2021,dom && node .tmp-test/scripts/roundtrip.test.js"
+    "test:roundtrip": "tsc scripts/roundtrip.test.ts src/lib/validate.ts src/lib/model.ts src/lib/background.ts src/lib/unknown.ts src/lib/bundle.ts src/lib/transfer.ts --outDir .tmp-test --rootDir . --module commonjs --target es2021 --moduleResolution node --esModuleInterop --skipLibCheck --lib es2021,dom && node .tmp-test/scripts/roundtrip.test.js"
   },
   "dependencies": {
     "lz-string": "^1.5.0",

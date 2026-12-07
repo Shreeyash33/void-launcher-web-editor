@@ -7,12 +7,14 @@
 import { decompressFromEncodedURIComponent } from "lz-string";
 import { normalizeBundle, serializeBundle } from "../src/lib/bundle";
 import {
+  createCanonicalLayout,
   DEFAULT_PALETTE,
   normalizeAppListPackages,
   normalizeLayout,
   serializeLayout,
 } from "../src/lib/model";
 import { decodeTransfer, encodeTransfer } from "../src/lib/transfer";
+import { validateLayout } from "../src/lib/validate";
 
 function check(condition: unknown, name: string): void {
   if (!condition) throw new Error(`FAIL ${name}`);
@@ -187,6 +189,39 @@ const decodedEmptyBundle = decodeTransfer(encodedEmptyBundle);
 check(
   decodedEmptyBundle?.bundle?.widgets.length === 0,
   "transfer keeps an empty bundle as an explicit clear instruction",
+);
+
+// 1-based grid bounds: a 1x1 item at col 10 / row 20 must fit a 10x20 page.
+const canonical = createCanonicalLayout();
+const edgeItem = {
+  pageCoordX: 0,
+  pageCoordY: 0,
+  itemType: "WIDGET",
+  col: 10,
+  row: 20,
+  colSpan: 1,
+  rowSpan: 1,
+  referenceId: "builtin:PAGE_INFO",
+  widgetKind: "PAGE_INFO",
+  allowOverlap: true,
+};
+const edgeLayout = normalizeLayout({ ...serializeLayout(canonical), items: [edgeItem] });
+const edgeIssues = validateLayout(edgeLayout);
+check(
+  !edgeIssues.some((issue) => issue.code === "ITEM EXCEEDS GRID COLS" || issue.code === "ITEM EXCEEDS GRID ROWS"),
+  "1x1 item reaches the last column and row",
+);
+
+const pastColLayout = normalizeLayout({ ...serializeLayout(canonical), items: [{ ...edgeItem, col: 11 }] });
+check(
+  validateLayout(pastColLayout).some((issue) => issue.code === "ITEM EXCEEDS GRID COLS"),
+  "item past the last column is rejected",
+);
+
+const pastRowLayout = normalizeLayout({ ...serializeLayout(canonical), items: [{ ...edgeItem, row: 21 }] });
+check(
+  validateLayout(pastRowLayout).some((issue) => issue.code === "ITEM EXCEEDS GRID ROWS"),
+  "item past the last row is rejected",
 );
 
 console.log("\nAll round-trip checks passed.");
