@@ -40,7 +40,7 @@ Status order is the agreed build priority. Data shapes for every module already 
 - [x] Android round-trip pass at codec/validator level: every Web fixture was accepted, and the Android exports import cleanly
 - [x] Drift fixes: seed the palette for `CUSTOM`, export/clear an empty bundle, normalize `appListPackages`, update background-clear copy
 - [ ] Device-only checks remain: visual map/grid/background/widget rendering, SAF multi-select and on-screen status strings (see `Shared/ANDROID_WEB_EDITOR_ROUNDTRIP_RESPONSE_v1.md`)
-- [ ] Device check request sent in `Shared/WEB_EDITOR_DEVICE_CHECK_REQUEST_v1.md`; response pending
+- [ ] Device check response in `Shared/ANDROID_WEB_EDITOR_DEVICE_CHECK_RESPONSE_v1.md` only verified install/launch/no-crash; every SAF import/export check is marked "not run", so device verification is still manual
 
 ## 4. Transfer method — **done (v1)**
 
